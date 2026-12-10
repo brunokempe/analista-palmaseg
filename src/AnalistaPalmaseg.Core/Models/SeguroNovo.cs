@@ -25,15 +25,60 @@ public class SeguroNovo : INotifyPropertyChanged
     public bool AssinaturaFeita
     {
         get => _assinaturaFeita;
-        set { if (_assinaturaFeita == value) return; _assinaturaFeita = value; PropertyChanged?.Invoke(this, new(nameof(AssinaturaFeita))); }
+        set { if (_assinaturaFeita == value) return; _assinaturaFeita = value; PropertyChanged?.Invoke(this, new(nameof(AssinaturaFeita))); NotificarCorEmissao(); }
     }
 
     private bool _seguroEmitido;
     public bool SeguroEmitido
     {
         get => _seguroEmitido;
-        set { if (_seguroEmitido == value) return; _seguroEmitido = value; PropertyChanged?.Invoke(this, new(nameof(SeguroEmitido))); }
+        set { if (_seguroEmitido == value) return; _seguroEmitido = value; PropertyChanged?.Invoke(this, new(nameof(SeguroEmitido))); NotificarCorEmissao(); }
     }
+
+    private bool _enviadoAssinatura;
+    public bool EnviadoAssinatura
+    {
+        get => _enviadoAssinatura;
+        set { if (_enviadoAssinatura == value) return; _enviadoAssinatura = value; PropertyChanged?.Invoke(this, new(nameof(EnviadoAssinatura))); NotificarCorEmissao(); }
+    }
+
+    // Cor de destaque na tela de Emissão — ver CorEmissaoHelper.
+    [NotMapped]
+    public CorEmissao CorEmissao => CorEmissaoHelper.Calcular(EnviadoAssinatura, AssinaturaFeita, SeguroEmitido, Vigencia);
+
+    private void NotificarCorEmissao()
+    {
+        PropertyChanged?.Invoke(this, new(nameof(CorEmissao)));
+        PropertyChanged?.Invoke(this, new(nameof(CorSeguroNovo)));
+        PropertyChanged?.Invoke(this, new(nameof(Situacao)));
+    }
+
+    // Situação (mesma lógica da Renovação): ainda em tratativa com o cliente = Pendente;
+    // as demais são finalizadas, separadas entre emitidas e ainda não emitidas.
+    public const string SituacaoPendente = "Pendente";
+    public const string SituacaoFinalizadaNaoEmitida = "Finalizada não emitida";
+    public const string SituacaoFinalizadaEmitida = "Finalizada emitida";
+
+    private static readonly HashSet<string> StatusPendentes = new(StringComparer.Ordinal)
+        { "", "Para contato", "Agendado", "Procurado" };
+
+    // Negócio perdido/encerrado: não segue para assinatura nem emissão.
+    private static readonly HashSet<string> StatusPerdidos = new(StringComparer.Ordinal)
+        { "Fechado em outro", "Não fechado", "Recusado", "Cancelado" };
+
+    [NotMapped]
+    public string Situacao =>
+        StatusPendentes.Contains((StatusSeguro ?? string.Empty).Trim()) ? SituacaoPendente
+        : SeguroEmitido || StatusSeguro == "Emitido" ? SituacaoFinalizadaEmitida
+        : SituacaoFinalizadaNaoEmitida;
+
+    // Cor na tela de Seguros Novos: só para negócios fechados que seguem para assinatura e
+    // emissão — pendentes e perdidos ficam sem destaque.
+    [NotMapped]
+    public CorEmissao CorSeguroNovo =>
+        Situacao == SituacaoPendente || StatusPerdidos.Contains(StatusSeguro ?? string.Empty)
+            ? CorEmissao.Nenhuma
+            : CorEmissao;
 
     public int BoletosGerados { get; set; }
     public string? ObservacaoBoletos { get; set; }

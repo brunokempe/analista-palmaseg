@@ -186,6 +186,7 @@ public class RelatorioRenovacaoService(IDbContextFactory<AppDbContext> contextFa
                 var fechamentoAssinatura     = existing.FechamentoAssinatura;
                 var assinaturaFeita          = existing.AssinaturaFeita;
                 var seguroEmitido            = existing.SeguroEmitido;
+                var enviadoAssinatura        = existing.EnviadoAssinatura;
                 var percentualComissaoMinimo = existing.PercentualComissaoMinimo;
                 var preposto                 = existing.Preposto;
 
@@ -209,6 +210,7 @@ public class RelatorioRenovacaoService(IDbContextFactory<AppDbContext> contextFa
                 existing.FechamentoAssinatura     = fechamentoAssinatura;
                 existing.AssinaturaFeita          = assinaturaFeita;
                 existing.SeguroEmitido            = seguroEmitido;
+                existing.EnviadoAssinatura        = enviadoAssinatura;
                 existing.PercentualComissaoMinimo = percentualComissaoMinimo;
                 existing.Preposto                 = preposto;
             }
@@ -316,6 +318,7 @@ public class RelatorioRenovacaoService(IDbContextFactory<AppDbContext> contextFa
         var entry = context.Entry(reg);
         entry.Property(x => x.AssinaturaFeita).IsModified = true;
         entry.Property(x => x.SeguroEmitido).IsModified   = true;
+        entry.Property(x => x.EnviadoAssinatura).IsModified = true;
         entry.Property(x => x.EmitidoPor).IsModified      = true;
         await context.SaveChangesAsync();
     }

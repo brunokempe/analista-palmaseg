@@ -1,0 +1,326 @@
+<Window x:Class="AnalistaPalmaseg.App.Views.SeguroNovoFormDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:vm="clr-namespace:AnalistaPalmaseg.App.ViewModels"
+        Title="{Binding TituloFormulario}"
+        Width="720"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="#F5F5F5"
+        FontFamily="Lato, Segoe UI">
+
+    <!-- Formulário de Seguro Novo (novo ou edição). DataContext = SeguroNovosViewModel. -->
+    <Window.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+            <Setter Property="Margin" Value="0,0,0,3"/>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Cabeçalho -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource PrimaryBrush}" Padding="24,14">
+            <StackPanel Orientation="Horizontal">
+                <materialDesign:PackIcon Kind="ShieldPlusOutline" Width="20" Height="20"
+                                         Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock Text="{Binding TituloFormulario}" FontSize="15" FontWeight="SemiBold"
+                           Foreground="White" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Background="White" Padding="28,12"
+                BorderBrush="#E5E7EB" BorderThickness="0,1,0,0">
+            <!-- Botões de ação (fixos no rodapé) -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Command="{Binding ExcluirCommand}"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        BorderBrush="{StaticResource DangerBrush}"
+                        Foreground="{StaticResource DangerBrush}"
+                        Height="36" Padding="16,0" Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="TrashCanOutline" Width="16" Height="16"
+                                                 VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock Text="Excluir" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <Button Command="{Binding CancelarCommand}" IsCancel="True"
+                        Style="{StaticResource MaterialDesignFlatButton}"
+                        Foreground="{StaticResource TextSecondaryBrush}"
+                        Height="36" Padding="16,0" Margin="0,0,8,0">
+                    <TextBlock Text="Cancelar" VerticalAlignment="Center"/>
+                </Button>
+
+                <Button Command="{Binding SalvarCommand}"
+                        Style="{StaticResource MaterialDesignRaisedButton}"
+                        Background="{StaticResource PrimaryBrush}"
+                        Foreground="White"
+                        Height="36" Padding="20,0">
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="ContentSave" Width="16" Height="16"
+                                                 VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock Text="Salvar" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28,20,28,24">
+
+                <!-- Linha 0: Produtor -->
+                <StackPanel Margin="0,0,0,16">
+                    <TextBlock Text="Produtor" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox IsEditable="True"
+                              Text="{Binding EditandoProdutor, UpdateSourceTrigger=PropertyChanged}"
+                              ItemsSource="{Binding ListaProdutores}"
+                              materialDesign:HintAssist.Hint="Selecione o produtor"
+                              Style="{StaticResource MaterialDesignComboBox}"
+                              FontSize="13"/>
+                </StackPanel>
+
+                <!-- Linha 1: Vigência + Segurado -->
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Vigência" Style="{StaticResource FieldLabel}"/>
+                        <DatePicker SelectedDate="{Binding EditandoVigencia}"
+                                    materialDesign:HintAssist.Hint="dd/mm/aaaa"
+                                    Style="{StaticResource MaterialDesignDatePicker}"
+                                    FontSize="13"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Segurado" Style="{StaticResource FieldLabel}"/>
+                        <Grid>
+                            <ComboBox IsEditable="True"
+                                      Text="{Binding EditandoSegurado, UpdateSourceTrigger=PropertyChanged}"
+                                      ItemsSource="{Binding NomesClientesDisponiveis}"
+                                      IsTextSearchEnabled="True"
+                                      StaysOpenOnEdit="True"
+                                      materialDesign:HintAssist.Hint="Nome do segurado (cliente cadastrado)"
+                                      Style="{StaticResource MaterialDesignComboBox}"
+                                      Padding="0,0,60,0"
+                                      FontSize="13"/>
+                            <Button Command="{Binding SelecionarClienteCommand}"
+                                    ToolTip="Pesquisar cliente"
+                                    Style="{StaticResource MaterialDesignIconButton}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                    Width="28" Height="28" Padding="0" Margin="0,0,34,2">
+                                <materialDesign:PackIcon Kind="AccountSearchOutline" Width="18" Height="18"/>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Linha 2: Cia + Segmento -->
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Cia / Seguradora" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox IsEditable="True"
+                                  Text="{Binding EditandoCia, UpdateSourceTrigger=PropertyChanged}"
+                                  ItemsSource="{x:Static vm:SeguroNovosViewModel.Seguradoras}"
+                                  materialDesign:HintAssist.Hint="Seguradora"
+                                  Style="{StaticResource MaterialDesignComboBox}"
+                                  FontSize="13"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Segmento" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox SelectedValue="{Binding EditandoSegmento}"
+                                  ItemsSource="{x:Static vm:SeguroNovosViewModel.Segmentos}"
+                                  materialDesign:HintAssist.Hint="Selecione"
+                                  Style="{StaticResource MaterialDesignComboBox}"
+                                  FontSize="13"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Linha 3: Status + Financeiro -->
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Status" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox SelectedValue="{Binding EditandoStatus}"
+                                  ItemsSource="{x:Static vm:SeguroNovosViewModel.StatusOpcoes}"
+                                  materialDesign:HintAssist.Hint="Selecione"
+                                  Style="{StaticResource MaterialDesignComboBox}"
+                                  FontSize="13"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Financeiro" Style="{StaticResource FieldLabel}"/>
+                        <TextBox Text="{Binding EditandoFinanceiro, UpdateSourceTrigger=PropertyChanged}"
+                                 materialDesign:HintAssist.Hint="Informação financeira"
+                                 Style="{StaticResource MaterialDesignTextBox}"
+                                 FontSize="13"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Linha 4: PL (R$) + PT (R$) + Fator (%) -->
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="90"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="PL (R$)" Style="{StaticResource FieldLabel}"/>
+                        <TextBox Text="{Binding EditandoValor, StringFormat={}{0:N2}, UpdateSourceTrigger=LostFocus}"
+                                 GotFocus="DecimalField_GotFocus"
+                                 materialDesign:HintAssist.Hint="0,00"
+                                 Style="{StaticResource MaterialDesignTextBox}"
+                                 FontSize="13"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="{Binding PremioTotalLabel}" Style="{StaticResource FieldLabel}"/>
+                        <TextBox Text="{Binding EditandoPremioTotal, StringFormat={}{0:N2}, UpdateSourceTrigger=LostFocus}"
+                                 IsReadOnly="{Binding PremioTotalSomenteLeitura, Mode=OneWay}"
+                                 GotFocus="DecimalField_GotFocus"
+                                 materialDesign:HintAssist.Hint="0,00"
+                                 Style="{StaticResource MaterialDesignTextBox}"
+                                 FontSize="13"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="Fator (%)" Style="{StaticResource FieldLabel}"/>
+                        <TextBox Text="{Binding EditandoFator, StringFormat={}{0:N2}, UpdateSourceTrigger=LostFocus}"
+                                 GotFocus="DecimalField_GotFocus"
+                                 materialDesign:HintAssist.Hint="0,00"
+                                 Style="{StaticResource MaterialDesignTextBox}"
+                                 FontSize="13"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Linha 5: Forma de Pagamento + Parcelas -->
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Forma de Pagamento" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox IsEditable="True"
+                                  Text="{Binding EditandoFormaPagamento, UpdateSourceTrigger=PropertyChanged}"
+                                  ItemsSource="{x:Static vm:SeguroNovosViewModel.FormasPagamento}"
+                                  materialDesign:HintAssist.Hint="Selecione"
+                                  Style="{StaticResource MaterialDesignComboBox}"
+                                  FontSize="13"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Parcelas" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox SelectedValue="{Binding EditandoParcelas}"
+                                  ItemsSource="{x:Static vm:SeguroNovosViewModel.Parcelamentos}"
+                                  materialDesign:HintAssist.Hint="Nº de parcelas"
+                                  Style="{StaticResource MaterialDesignComboBox}"
+                                  FontSize="13"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Linha 6: Envio p/ assinatura + Assinatura -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,16" VerticalAlignment="Center">
+                    <TextBlock Text="Enviado p/ assinatura" Style="{StaticResource FieldLabel}"
+                               VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <ToggleButton IsChecked="{Binding EditandoEnviadoAssinatura}"
+                                  Style="{StaticResource MaterialDesignSwitchToggleButton}"
+                                  VerticalAlignment="Center" Margin="0,0,32,0"/>
+                    <TextBlock Text="Assinatura feita" Style="{StaticResource FieldLabel}"
+                               VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <ToggleButton IsChecked="{Binding EditandoAssinaturaFeita}"
+                                  Style="{StaticResource MaterialDesignSwitchToggleButton}"
+                                  VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Linha 6b: Status do seguro -->
+                <StackPanel Margin="0,0,0,16">
+                    <TextBlock Text="Status do seguro" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox SelectedValue="{Binding EditandoStatusSeguro}"
+                              ItemsSource="{x:Static vm:SeguroNovosViewModel.StatusSeguroOpcoes}"
+                              materialDesign:HintAssist.Hint="Selecione"
+                              Style="{StaticResource MaterialDesignComboBox}"
+                              FontSize="13"/>
+                </StackPanel>
+
+                <!-- Linha 7: Origem -->
+                <StackPanel Margin="0,0,0,16">
+                    <TextBlock Text="Origem" Style="{StaticResource FieldLabel}"/>
+                    <TextBox Text="{Binding EditandoOrigem, UpdateSourceTrigger=PropertyChanged}"
+                             materialDesign:HintAssist.Hint="Origem do seguro..."
+                             Style="{StaticResource MaterialDesignTextBox}"
+                             FontSize="13"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             MinHeight="72"
+                             VerticalScrollBarVisibility="Auto"/>
+                </StackPanel>
+
+                <!-- Linha 8: Observação -->
+                <StackPanel Margin="0,0,0,16">
+                    <TextBlock Text="Observação" Style="{StaticResource FieldLabel}"/>
+                    <TextBox Text="{Binding EditandoObservacao, UpdateSourceTrigger=PropertyChanged}"
+                             materialDesign:HintAssist.Hint="Anotações adicionais..."
+                             Style="{StaticResource MaterialDesignTextBox}"
+                             FontSize="13"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             MinHeight="72"
+                             VerticalScrollBarVisibility="Auto"/>
+                </StackPanel>
+
+                <!-- Botões de anexo (apenas para registro salvo) -->
+                <StackPanel Orientation="Horizontal"
+                            Visibility="{Binding TemRegistroSelecionado, Converter={StaticResource BoolToVisibilityConverter}}"
+                            Margin="0,0,0,16">
+                    <Button Command="{Binding AnexarArquivosCommand}"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Height="30" Padding="10,0" FontSize="12" Margin="0,0,8,0"
+                            ToolTip="Anexar arquivos a este registro">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="PaperclipPlus" Width="13" Height="13"
+                                                     VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBlock Text="Anexar" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding AbrirPastaAnexosCommand}"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Height="30" Padding="10,0" FontSize="12"
+                            ToolTip="Abrir pasta de anexos">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="FolderOpen" Width="13" Height="13"
+                                                     VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBlock Text="Pasta de anexos" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

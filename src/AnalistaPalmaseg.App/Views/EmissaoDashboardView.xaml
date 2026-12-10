@@ -4,10 +4,34 @@
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:converters="clr-namespace:AnalistaPalmaseg.App.Converters"
              xmlns:controls="clr-namespace:AnalistaPalmaseg.App.Controls"
-             xmlns:vm="clr-namespace:AnalistaPalmaseg.App.ViewModels">
+             xmlns:vm="clr-namespace:AnalistaPalmaseg.App.ViewModels"
+             xmlns:models="clr-namespace:AnalistaPalmaseg.Core.Models;assembly=AnalistaPalmaseg.Core">
 
     <UserControl.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+
+        <Style x:Key="LinhaCorEmissao" TargetType="DataGridRow" BasedOn="{StaticResource MaterialDesignDataGridRow}">
+            <EventSetter Event="PreviewMouseRightButtonDown" Handler="DataGridRow_PreviewMouseRightButtonDown"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CorEmissao}" Value="{x:Static models:CorEmissao.Verde}">
+                    <Setter Property="Background" Value="{StaticResource CorEmissaoVerde}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CorEmissao}" Value="{x:Static models:CorEmissao.Azul}">
+                    <Setter Property="Background" Value="{StaticResource CorEmissaoAzul}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CorEmissao}" Value="{x:Static models:CorEmissao.Amarelo}">
+                    <Setter Property="Background" Value="{StaticResource CorEmissaoAmarelo}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CorEmissao}" Value="{x:Static models:CorEmissao.Vermelho}">
+                    <Setter Property="Background" Value="{StaticResource CorEmissaoVermelho}"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                </DataTrigger>
+                <!-- Linha selecionada: mantém a seleção visível sobre qualquer cor. -->
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#90CAF9"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -323,6 +347,7 @@
                                                              VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <TextBlock Text="Contratos Ren. Palma" FontSize="13" FontWeight="SemiBold"
                                                Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                    <ContentControl Content="" ContentTemplate="{StaticResource LegendaCoresEmissao}" Margin="8,0,0,0"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <TextBlock Text="Segurado:" VerticalAlignment="Center"
@@ -345,7 +370,8 @@
                             </Grid>
                         </Border>
 
-                        <DataGrid x:Name="RegistrosGrid" ItemsSource="{Binding Registros}"
+                        <DataGrid x:Name="RegistrosGrid" RowStyle="{StaticResource LinhaCorEmissao}"
+                                  ItemsSource="{Binding Registros}"
                                   SelectedItem="{Binding RenPalmaSelecionado}"
                                   controls:DataGridScroll.AutoScrollToSelected="True"
                                   IsReadOnly="True" AutoGenerateColumns="False"
@@ -375,11 +401,6 @@
                                               FontSize="13"/>
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
-                            <DataGrid.RowStyle>
-                                <Style TargetType="DataGridRow" BasedOn="{StaticResource MaterialDesignDataGridRow}">
-                                    <EventSetter Event="PreviewMouseRightButtonDown" Handler="DataGridRow_PreviewMouseRightButtonDown"/>
-                                </Style>
-                            </DataGrid.RowStyle>
                             <DataGrid.Columns>
 
                                 <DataGridTextColumn Header="Segurado" Binding="{Binding NomeCliente}"
@@ -484,6 +505,58 @@
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
+                                <DataGridTemplateColumn Header="Envio p/ assinatura" Width="135" CanUserSort="False">
+                                    <DataGridTemplateColumn.HeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader"
+                                               BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
+                                            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                                        </Style>
+                                    </DataGridTemplateColumn.HeaderStyle>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Command="{Binding DataContext.ToggleEnvioAssinaturaCommand,
+                                                              RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource MaterialDesignFlatButton}"
+                                                    Height="28" Padding="4,0"
+                                                    HorizontalAlignment="Center"
+                                                    ToolTip="Clique para marcar/desmarcar o envio para assinatura do cliente">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <materialDesign:PackIcon Width="14" Height="14"
+                                                                             VerticalAlignment="Center"
+                                                                             Margin="0,0,3,0">
+                                                        <materialDesign:PackIcon.Style>
+                                                            <Style TargetType="materialDesign:PackIcon">
+                                                                <Setter Property="Kind" Value="SendCheck"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding EnviadoAssinatura}" Value="False">
+                                                                        <Setter Property="Kind" Value="SendOutline"/>
+                                                                        <Setter Property="Foreground" Value="#BDBDBD"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </materialDesign:PackIcon.Style>
+                                                    </materialDesign:PackIcon>
+                                                    <TextBlock VerticalAlignment="Center" FontSize="11">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="Enviado"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding EnviadoAssinatura}" Value="False">
+                                                                        <Setter Property="Text" Value="Não enviado"/>
+                                                                        <Setter Property="Foreground" Value="#BDBDBD"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Header="Assinatura" Width="115" CanUserSort="False">
                                     <DataGridTemplateColumn.HeaderStyle>
                                         <Style TargetType="DataGridColumnHeader"
@@ -625,6 +698,7 @@
                                                              VerticalAlignment="Center" Margin="0,0,8,0"/>
                                     <TextBlock Text="Seguros Novos" FontSize="13" FontWeight="SemiBold"
                                                Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                    <ContentControl Content="" ContentTemplate="{StaticResource LegendaCoresEmissao}" Margin="8,0,0,0"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <TextBlock Text="Segurado:" VerticalAlignment="Center"
@@ -648,7 +722,8 @@
                         </Border>
 
                         <!-- Grid -->
-                        <DataGrid x:Name="SeguroNovosGrid" ItemsSource="{Binding SeguroNovos}"
+                        <DataGrid x:Name="SeguroNovosGrid" RowStyle="{StaticResource LinhaCorEmissao}"
+                                  ItemsSource="{Binding SeguroNovos}"
                                   SelectedItem="{Binding SeguroNovoSelecionado}"
                                   controls:DataGridScroll.AutoScrollToSelected="True"
                                   AutoGenerateColumns="False" IsReadOnly="True"
@@ -678,11 +753,6 @@
                                               FontSize="13"/>
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
-                            <DataGrid.RowStyle>
-                                <Style TargetType="DataGridRow" BasedOn="{StaticResource MaterialDesignDataGridRow}">
-                                    <EventSetter Event="PreviewMouseRightButtonDown" Handler="DataGridRow_PreviewMouseRightButtonDown"/>
-                                </Style>
-                            </DataGrid.RowStyle>
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Segurado" Binding="{Binding Segurado}" Width="*" MinWidth="120">
                                     <DataGridTextColumn.ElementStyle>
@@ -776,6 +846,58 @@
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
 
+                                <DataGridTemplateColumn Header="Envio p/ assinatura" Width="135" CanUserSort="False">
+                                    <DataGridTemplateColumn.HeaderStyle>
+                                        <Style TargetType="DataGridColumnHeader"
+                                               BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
+                                            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                                        </Style>
+                                    </DataGridTemplateColumn.HeaderStyle>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Command="{Binding DataContext.ToggleEnvioAssinaturaSeguroNovoCommand,
+                                                              RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource MaterialDesignFlatButton}"
+                                                    Height="28" Padding="4,0"
+                                                    HorizontalAlignment="Center"
+                                                    ToolTip="Clique para marcar/desmarcar o envio para assinatura do cliente">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <materialDesign:PackIcon Width="14" Height="14"
+                                                                             VerticalAlignment="Center"
+                                                                             Margin="0,0,3,0">
+                                                        <materialDesign:PackIcon.Style>
+                                                            <Style TargetType="materialDesign:PackIcon">
+                                                                <Setter Property="Kind" Value="SendCheck"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding EnviadoAssinatura}" Value="False">
+                                                                        <Setter Property="Kind" Value="SendOutline"/>
+                                                                        <Setter Property="Foreground" Value="#BDBDBD"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </materialDesign:PackIcon.Style>
+                                                    </materialDesign:PackIcon>
+                                                    <TextBlock VerticalAlignment="Center" FontSize="11">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="Enviado"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding EnviadoAssinatura}" Value="False">
+                                                                        <Setter Property="Text" Value="Não enviado"/>
+                                                                        <Setter Property="Foreground" Value="#BDBDBD"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Header="Assinatura" Width="115" CanUserSort="False">
                                     <DataGridTemplateColumn.HeaderStyle>
                                         <Style TargetType="DataGridColumnHeader"

@@ -357,6 +357,40 @@ public partial class EmissaoDashboardViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task ToggleEnvioAssinatura(RelatorioRenovacao? reg)
+    {
+        if (reg == null) return;
+        reg.EnviadoAssinatura = !reg.EnviadoAssinatura;
+        try
+        {
+            await _service.SalvarStatusAdministrativoAsync(reg);
+        }
+        catch (Exception ex)
+        {
+            reg.EnviadoAssinatura = !reg.EnviadoAssinatura;
+            MessageBox.Show($"Erro ao salvar:\n{ex.Message}", "Erro",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleEnvioAssinaturaSeguroNovo(SeguroNovo? reg)
+    {
+        if (reg == null) return;
+        reg.EnviadoAssinatura = !reg.EnviadoAssinatura;
+        try
+        {
+            await _seguroNovoService.SalvarStatusAdministrativoAsync(reg);
+        }
+        catch (Exception ex)
+        {
+            reg.EnviadoAssinatura = !reg.EnviadoAssinatura;
+            MessageBox.Show($"Erro ao salvar:\n{ex.Message}", "Erro",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    [RelayCommand]
     private async Task ToggleSeguroEmitido(RelatorioRenovacao? reg)
     {
         if (reg == null) return;

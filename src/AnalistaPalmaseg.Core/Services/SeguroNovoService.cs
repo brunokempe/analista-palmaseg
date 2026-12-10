@@ -49,6 +49,7 @@ public class SeguroNovoService(IDbContextFactory<AppDbContext> contextFactory)
         var entry = context.Entry(seguroNovo);
         entry.Property(x => x.AssinaturaFeita).IsModified = true;
         entry.Property(x => x.SeguroEmitido).IsModified   = true;
+        entry.Property(x => x.EnviadoAssinatura).IsModified = true;
         entry.Property(x => x.EmitidoPor).IsModified      = true;
         await context.SaveChangesAsync();
     }

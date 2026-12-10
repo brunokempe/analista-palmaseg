@@ -44,6 +44,13 @@ public partial class SeguroNovosViewModel : ObservableObject
     [ObservableProperty] private string _editandoFormaPagamento = string.Empty;
     [ObservableProperty] private int? _editandoParcelas;
     [ObservableProperty] private bool _editandoAssinaturaFeita;
+    [ObservableProperty] private bool _editandoEnviadoAssinatura;
+
+    // Formulário em modal centralizado — abre em "Novo" ou duplo clique no grid.
+    [ObservableProperty] private bool _formularioAberto;
+    private Window? _dialogoFormulario;
+    public string TituloFormulario => EditandoId == 0 ? "Novo seguro" : "Editar seguro";
+    partial void OnEditandoIdChanged(int value) => OnPropertyChanged(nameof(TituloFormulario));
     [ObservableProperty] private string _editandoObservacao = string.Empty;
     [ObservableProperty] private string _editandoOrigem = string.Empty;
     [ObservableProperty] private string _editandoStatusSeguro = string.Empty;
@@ -83,6 +90,10 @@ public partial class SeguroNovosViewModel : ObservableObject
         EditandoPremioTotal = IofHelper.PlParaPt(EditandoValor!.Value, AliquotaIof);
         _atualizandoPremio = false;
     }
+
+    // Opção "sem filtro" do combo de produtor — texto real (e não string vazia) para o rótulo
+    // flutuante "Produtor" não ficar sobreposto ao item exibido.
+    public const string TodosProdutores = "Todos";
 
     public bool IsAdmin => _sessao.IsAdmin;
     public bool TemRegistroSelecionado => EditandoId != 0;
@@ -124,6 +135,21 @@ public partial class SeguroNovosViewModel : ObservableObject
         "Fechado em outro", "Não fechado", "Recusado", "Emitido", "Cancelado"
     ];
 
+    // Grupos de status (mesma lógica da Renovação) — ver SeguroNovo.Situacao.
+    private static readonly Dictionary<string, string> GrupoPorSituacao = new()
+    {
+        [SeguroNovo.SituacaoPendente]             = "Pendentes",
+        [SeguroNovo.SituacaoFinalizadaNaoEmitida] = "Finalizadas não emitidas",
+        [SeguroNovo.SituacaoFinalizadaEmitida]    = "Finalizadas emitidas",
+    };
+
+    // Atalhos de grupo + status individuais (seleção múltipla combina por OU).
+    public static string[] StatusFiltrar { get; } =
+        ["Pendentes", "Finalizadas não emitidas", "Finalizadas emitidas", .. StatusSeguroOpcoes];
+
+    // Vazio = sem filtro (mostra todos).
+    public ObservableCollection<string> StatusSelecionados { get; } = [];
+
     public static int[] Parcelamentos { get; } =
     [
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 24, 30, 36
@@ -142,6 +168,7 @@ public partial class SeguroNovosViewModel : ObservableObject
         _clientes = clientes;
         _editandoProdutor = _sessao.NomeUsuario;
         _filtroProdutor = _sessao.NomeUsuario;
+        StatusSelecionados.CollectionChanged += (_, _) => AplicarFiltro();
     }
 
     partial void OnRegistroSelecionadoChanged(SeguroNovo? value)
@@ -168,6 +195,7 @@ public partial class SeguroNovosViewModel : ObservableObject
         EditandoFormaPagamento = r.FormaPagamento;
         EditandoParcelas     = r.Parcelas;
         EditandoAssinaturaFeita = r.AssinaturaFeita;
+        EditandoEnviadoAssinatura = r.EnviadoAssinatura;
         EditandoObservacao   = r.Observacao;
         EditandoOrigem       = r.Origem;
         EditandoStatusSeguro = r.StatusSeguro;
@@ -194,6 +222,7 @@ public partial class SeguroNovosViewModel : ObservableObject
         EditandoFormaPagamento = string.Empty;
         EditandoParcelas     = null;
         EditandoAssinaturaFeita = false;
+        EditandoEnviadoAssinatura = false;
         EditandoObservacao   = string.Empty;
         EditandoOrigem       = string.Empty;
         EditandoStatusSeguro = string.Empty;
@@ -212,7 +241,7 @@ public partial class SeguroNovosViewModel : ObservableObject
 
             var prods = await _service.GetProdutoresDistinctAsync();
             ProdutoresDisponiveis.Clear();
-            ProdutoresDisponiveis.Add(string.Empty);
+            ProdutoresDisponiveis.Add(TodosProdutores);
             foreach (var p in prods) ProdutoresDisponiveis.Add(p);
 
             var usuarios = await _usuarios.ListarAsync();
@@ -245,7 +274,12 @@ public partial class SeguroNovosViewModel : ObservableObject
     {
         if (obj is not SeguroNovo r) return false;
 
-        if (!string.IsNullOrEmpty(FiltroProdutor) && r.CriadoPor != FiltroProdutor)
+        if (!string.IsNullOrEmpty(FiltroProdutor) && FiltroProdutor != TodosProdutores && r.CriadoPor != FiltroProdutor)
+            return false;
+
+        if (StatusSelecionados.Count > 0 &&
+            !StatusSelecionados.Contains(GrupoPorSituacao[r.Situacao]) &&
+            !StatusSelecionados.Contains(r.StatusSeguro ?? string.Empty))
             return false;
 
         if (!string.IsNullOrWhiteSpace(FiltroTexto))
@@ -270,18 +304,65 @@ public partial class SeguroNovosViewModel : ObservableObject
         var reg = _colecao.FirstOrDefault(r => r.Id == id);
         if (reg == null) return;
         LimparFiltros();
+        AbrirRegistro(reg);
+    }
+
+    // Duplo clique numa linha do grid: abre o registro no painel do formulário.
+    [RelayCommand]
+    private void AbrirRegistro(SeguroNovo? reg)
+    {
+        if (reg == null) return;
         RegistroSelecionado = reg;
+        PopularFormulario(reg);
+        AbrirFormulario();
+    }
+
+    // Abre o modal depois do evento atual (não bloqueia o comando nem a navegação que o
+    // chamou — ex.: vindo de Seguros Relacionados, a tela precisa aparecer antes do modal).
+    private void AbrirFormulario()
+    {
+        if (_dialogoFormulario != null) return;
+        FormularioAberto = true;
+        Application.Current.Dispatcher.BeginInvoke(() =>
+        {
+            if (_dialogoFormulario != null || !FormularioAberto) return;
+            _dialogoFormulario = new AnalistaPalmaseg.App.Views.SeguroNovoFormDialog
+            {
+                Owner = Application.Current.MainWindow,
+                DataContext = this
+            };
+            _dialogoFormulario.ShowDialog();
+            // Fechado por X, Esc, Cancelar ou após excluir.
+            _dialogoFormulario = null;
+            FormularioAberto = false;
+            LimparFormulario();
+        });
+    }
+
+    [RelayCommand]
+    private void FecharFormulario()
+    {
+        FormularioAberto = false;
+        if (_dialogoFormulario != null)
+            _dialogoFormulario.Close();
+        else
+            LimparFormulario();
     }
 
     [RelayCommand]
     private void LimparFiltros()
     {
         FiltroTexto = string.Empty;
-        FiltroProdutor = string.Empty;
+        FiltroProdutor = TodosProdutores;
+        StatusSelecionados.Clear();
     }
 
     [RelayCommand]
-    private void Novo() => LimparFormulario();
+    private void Novo()
+    {
+        LimparFormulario();
+        AbrirFormulario();
+    }
 
     [RelayCommand]
     private async Task SelecionarClienteAsync() => await AbrirSeletorClienteAsync(EditandoSegurado);
@@ -322,6 +403,10 @@ public partial class SeguroNovosViewModel : ObservableObject
         IsLoading = true;
         try
         {
+            // Campos controlados pela tela de Emissão/Boletos não estão no formulário: preserva os
+            // valores atuais ao editar, senão o Update os zeraria (ex.: seguro voltava a "não emitido").
+            var atual = EditandoId == 0 ? null : _colecao.FirstOrDefault(r => r.Id == EditandoId);
+
             var entidade = new SeguroNovo
             {
                 Id              = EditandoId,
@@ -345,7 +430,11 @@ public partial class SeguroNovosViewModel : ObservableObject
                 CriadoPor       = string.IsNullOrWhiteSpace(EditandoProdutor)
                                     ? (EditandoId == 0 ? _sessao.NomeUsuario : _criadoPorOriginal)
                                     : EditandoProdutor.Trim(),
-                EmitidoPor      = _sessao.NomeUsuario
+                EmitidoPor        = atual != null ? atual.EmitidoPor : _sessao.NomeUsuario,
+                SeguroEmitido     = atual?.SeguroEmitido ?? false,
+                EnviadoAssinatura = EditandoEnviadoAssinatura,
+                BoletosGerados    = atual?.BoletosGerados ?? 0,
+                ObservacaoBoletos = atual?.ObservacaoBoletos
             };
 
             var salvo = await _service.SalvarAsync(entidade);
@@ -371,6 +460,9 @@ public partial class SeguroNovosViewModel : ObservableObject
             if (salvo.Vigencia.HasValue)
                 WeakReferenceMessenger.Default.Send(
                     new DashboardRefreshMessage(salvo.Vigencia.Value.Month, salvo.Vigencia.Value.Year));
+
+            // Salvou com sucesso: fecha o modal (em caso de erro ele continua aberto).
+            FecharFormulario();
         }
         catch (Exception ex)
         {
@@ -398,7 +490,7 @@ public partial class SeguroNovosViewModel : ObservableObject
             await _service.ExcluirAsync(EditandoId);
             var existente = _colecao.FirstOrDefault(r => r.Id == EditandoId);
             if (existente != null) _colecao.Remove(existente);
-            LimparFormulario();
+            FecharFormulario();
         }
         catch (Exception ex)
         {
@@ -409,7 +501,7 @@ public partial class SeguroNovosViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Cancelar() => LimparFormulario();
+    private void Cancelar() => FecharFormulario();
 
     [RelayCommand(CanExecute = nameof(TemRegistroSelecionado))]
     private async Task AnexarArquivosAsync()

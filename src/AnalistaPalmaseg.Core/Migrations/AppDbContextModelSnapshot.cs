@@ -687,6 +687,9 @@ namespace AnalistaPalmaseg.Core.Migrations
                     b.Property<string>("Endosso")
                         .HasColumnType("text");
 
+                    b.Property<bool>("EnviadoAssinatura")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Estado")
                         .HasColumnType("text");
 
@@ -705,10 +708,10 @@ namespace AnalistaPalmaseg.Core.Migrations
                     b.Property<decimal?>("FechamentoComissao")
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<string>("FechamentoObservacao")
+                    b.Property<string>("FechamentoFormaPagamento")
                         .HasColumnType("text");
 
-                    b.Property<string>("FechamentoFormaPagamento")
+                    b.Property<string>("FechamentoObservacao")
                         .HasColumnType("text");
 
                     b.Property<string>("FechamentoParcelamento")
@@ -1039,6 +1042,9 @@ namespace AnalistaPalmaseg.Core.Migrations
 
                     b.Property<string>("EmitidoPor")
                         .HasColumnType("text");
+
+                    b.Property<bool>("EnviadoAssinatura")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal?>("Fator")
                         .HasColumnType("decimal(18,2)");

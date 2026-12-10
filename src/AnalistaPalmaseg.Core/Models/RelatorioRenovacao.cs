@@ -40,6 +40,7 @@ public class RelatorioRenovacao : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new(nameof(VencimentoLabel)));
             PropertyChanged?.Invoke(this, new(nameof(RenovacaoVencida)));
             PropertyChanged?.Invoke(this, new(nameof(RenovacaoVenceEmBreve)));
+            NotificarCorEmissao();
         }
     }
     public DateTime? Transmissao { get; set; }
@@ -163,15 +164,28 @@ public class RelatorioRenovacao : INotifyPropertyChanged
     public bool AssinaturaFeita
     {
         get => _assinaturaFeita;
-        set { if (_assinaturaFeita == value) return; _assinaturaFeita = value; PropertyChanged?.Invoke(this, new(nameof(AssinaturaFeita))); }
+        set { if (_assinaturaFeita == value) return; _assinaturaFeita = value; PropertyChanged?.Invoke(this, new(nameof(AssinaturaFeita))); NotificarCorEmissao(); }
     }
 
     private bool _seguroEmitido;
     public bool SeguroEmitido
     {
         get => _seguroEmitido;
-        set { if (_seguroEmitido == value) return; _seguroEmitido = value; PropertyChanged?.Invoke(this, new(nameof(SeguroEmitido))); }
+        set { if (_seguroEmitido == value) return; _seguroEmitido = value; PropertyChanged?.Invoke(this, new(nameof(SeguroEmitido))); NotificarCorEmissao(); }
     }
+
+    private bool _enviadoAssinatura;
+    public bool EnviadoAssinatura
+    {
+        get => _enviadoAssinatura;
+        set { if (_enviadoAssinatura == value) return; _enviadoAssinatura = value; PropertyChanged?.Invoke(this, new(nameof(EnviadoAssinatura))); NotificarCorEmissao(); }
+    }
+
+    // Cor de destaque na tela de Emissão — ver CorEmissaoHelper.
+    [NotMapped]
+    public CorEmissao CorEmissao => CorEmissaoHelper.Calcular(EnviadoAssinatura, AssinaturaFeita, SeguroEmitido, VigenciaFinal);
+
+    private void NotificarCorEmissao() => PropertyChanged?.Invoke(this, new(nameof(CorEmissao)));
 
     public string? EmitidoPor { get; set; }
     public int BoletosGerados { get; set; }

@@ -179,6 +179,9 @@ public partial class GerenciadorRenovacoesViewModel : ObservableObject
             // Opção pseudo-produtor: marca que o seguro não será renovado.
             // Some da tela Apólices > Renovações (AcompanhamentoRenovacoesViewModel filtra por ela).
             UsuariosDisponiveis.Add("Cancelado");
+            // Opção fixa para renovações recusadas pelo cliente (antes digitada à mão como
+            // "Cancelado/Recusado", o que duplicava a lista de produtores).
+            UsuariosDisponiveis.Add("Recusado");
 
             // Abas por mês de vencimento
             var cul = new CultureInfo("pt-BR");
