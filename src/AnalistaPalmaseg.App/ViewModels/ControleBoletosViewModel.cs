@@ -40,6 +40,7 @@ public partial class ControleBoletosViewModel : ObservableObject
     [ObservableProperty] private bool _apenasPendentes;
     [ObservableProperty] private string _produtorSelecionado = TodosProdutores;
     [ObservableProperty] private string _buscaCliente = string.Empty;
+    [ObservableProperty] private ItemControleBoleto? _itemSelecionado;
 
     public const string TodosProdutores = "Todos os produtores";
     public ObservableCollection<string> Produtores { get; } = [TodosProdutores];
@@ -188,6 +189,35 @@ public partial class ControleBoletosViewModel : ObservableObject
             MessageBox.Show($"Erro ao salvar observação:\n{ex.Message}", "Erro",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    // ── Abrir um boleto vindo de outra tela (ex.: Dashboard de Emissão) ─────
+    public async Task AbrirItemAsync(TipoOrigem tipo, int id)
+    {
+        await CarregarAsync();
+        var item = Itens.FirstOrDefault(i => i.Tipo == tipo && i.Id == id);
+        if (item == null) return;
+
+        if (!ItensFiltrados.Contains(item))
+        {
+            // Limpa filtros que escondem o item
+            ApenasPendentes = false;
+            ProdutorSelecionado = TodosProdutores;
+            BuscaCliente = string.Empty;
+        }
+        ItemSelecionado = item;
+    }
+
+    // ── Anexos (mesmas pastas usadas no Dashboard de Emissão) ───────────────
+    [RelayCommand]
+    private void AbrirPastaAnexos()
+    {
+        var item = ItemSelecionado;
+        if (item == null) return;
+        var pasta = item.Tipo == TipoOrigem.SeguroNovo
+            ? AnexoService.ObterPastaSeguroNovo(item.Id)
+            : AnexoService.ObterPasta(item.Id);
+        AnexoService.AbrirPastaNoExplorer(pasta);
     }
 
     private static int? ParseParcelas(string? texto)

@@ -203,6 +203,11 @@ public partial class MainViewModel : ObservableObject
             _ = AbrirSeguroRelacionadoAsync(m.Seguro);
         });
 
+        WeakReferenceMessenger.Default.Register<AbrirControleBoletoMessage>(this, (_, m) =>
+        {
+            _ = AbrirControleBoletoAsync(m.Tipo, m.Id);
+        });
+
         WeakReferenceMessenger.Default.Register<NavegarMenuMessage>(this, (_, m) =>
         {
             _ = NavFavoritoAsync(m.Chave);
@@ -441,6 +446,14 @@ public partial class MainViewModel : ObservableObject
     private async Task NavControleBoletosAsync()
     {
         await ControleBoletosVm.CarregarAsync();
+        CurrentView = ControleBoletosVm;
+        TituloAtivo = "Controle de Boletos";
+    }
+
+    // Clique direito "Ver boleto" no Dashboard de Emissão
+    private async Task AbrirControleBoletoAsync(TipoOrigem tipo, int id)
+    {
+        await ControleBoletosVm.AbrirItemAsync(tipo, id);
         CurrentView = ControleBoletosVm;
         TituloAtivo = "Controle de Boletos";
     }

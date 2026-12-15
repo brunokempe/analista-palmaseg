@@ -399,6 +399,11 @@
                                               Command="{Binding PlacementTarget.DataContext.AbrirPastaAnexosRenPalmaCommand,
                                                         RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                               FontSize="13"/>
+                                    <Separator/>
+                                    <MenuItem Header="Ver boleto no Controle de Boletos"
+                                              Command="{Binding PlacementTarget.DataContext.VerBoletoRenPalmaCommand,
+                                                        RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                              FontSize="13"/>
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
                             <DataGrid.Columns>
@@ -749,6 +754,11 @@
                                               FontSize="13"/>
                                     <MenuItem Header="Ver anexos"
                                               Command="{Binding PlacementTarget.DataContext.AbrirPastaAnexosSeguroNovoCommand,
+                                                        RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                              FontSize="13"/>
+                                    <Separator/>
+                                    <MenuItem Header="Ver boleto no Controle de Boletos"
+                                              Command="{Binding PlacementTarget.DataContext.VerBoletoSeguroNovoCommand,
                                                         RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                               FontSize="13"/>
                                 </ContextMenu>

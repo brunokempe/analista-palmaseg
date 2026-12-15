@@ -13,6 +13,17 @@ public class AnexoService(IDbContextFactory<AppDbContext> contextFactory)
     public static string ObterPasta(int relatorioId) =>
         Path.Combine(BaseDir, relatorioId.ToString());
 
+    public static string ObterPastaSeguroNovo(int seguroNovoId) =>
+        Path.Combine(BaseDir, "SeguroNovos", seguroNovoId.ToString());
+
+    /// <summary>Cria a pasta (se preciso) e abre no Explorer.</summary>
+    public static void AbrirPastaNoExplorer(string pasta)
+    {
+        Directory.CreateDirectory(pasta);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(pasta)
+            { UseShellExecute = true });
+    }
+
     public async Task<List<Anexo>> GetAnexosAsync(int relatorioId)
     {
         await using var context = await contextFactory.CreateDbContextAsync();

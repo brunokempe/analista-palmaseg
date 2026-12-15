@@ -65,6 +65,8 @@
         <!-- ── Grid de boletos ── -->
         <DataGrid x:Name="BoletosGrid" Grid.Row="2"
                   ItemsSource="{Binding ItensFiltrados}"
+                  SelectedItem="{Binding ItemSelecionado}"
+                  controls:DataGridScroll.AutoScrollToSelected="True"
                   AutoGenerateColumns="False"
                   IsReadOnly="True"
                   CanUserAddRows="False"
@@ -74,6 +76,19 @@
                   materialDesign:DataGridAssist.CellPadding="4 4 4 4"
                   materialDesign:DataGridAssist.ColumnHeaderPadding="8 6 8 6"
                   Margin="0">
+
+            <DataGrid.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Ver anexos"
+                              Command="{Binding PlacementTarget.DataContext.AbrirPastaAnexosCommand,
+                                        RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                              FontSize="13">
+                        <MenuItem.Icon>
+                            <materialDesign:PackIcon Kind="FolderOpenOutline" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                </ContextMenu>
+            </DataGrid.ContextMenu>
 
             <DataGrid.Columns>
 

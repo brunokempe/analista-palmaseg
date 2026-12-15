@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Win32;
 using AnalistaPalmaseg.Core.Models;
 using AnalistaPalmaseg.Core.Services;
@@ -564,10 +565,7 @@ public partial class EmissaoDashboardViewModel : ObservableObject
 
     // ── Anexos: Seguros Novos ──────────────────────────────────────────────────
 
-    private static string ObterPastaAnexosSeguroNovo(int id) =>
-        Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory,
-            "Anexos", "SeguroNovos", id.ToString());
+    private static string ObterPastaAnexosSeguroNovo(int id) => AnexoService.ObterPastaSeguroNovo(id);
 
     private async Task AnexarEDistribuirSeguroNovoAsync(SeguroNovo reg)
     {
@@ -687,6 +685,33 @@ public partial class EmissaoDashboardViewModel : ObservableObject
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(pasta)
             { UseShellExecute = true });
     }
+
+    // ── Ver boleto no Controle de Boletos ─────────────────────────────────────
+
+    [RelayCommand]
+    private void VerBoletoRenPalma()
+    {
+        var reg = RenPalmaSelecionado;
+        if (reg == null) return;
+        if (!EhBoleto(reg.FechamentoFormaPagamento)) { AvisarSemBoleto(); return; }
+        WeakReferenceMessenger.Default.Send(new AbrirControleBoletoMessage(TipoOrigem.RenPalma, reg.Id));
+    }
+
+    [RelayCommand]
+    private void VerBoletoSeguroNovo()
+    {
+        var reg = SeguroNovoSelecionado;
+        if (reg == null) return;
+        if (!EhBoleto(reg.FormaPagamento)) { AvisarSemBoleto(); return; }
+        WeakReferenceMessenger.Default.Send(new AbrirControleBoletoMessage(TipoOrigem.SeguroNovo, reg.Id));
+    }
+
+    private static bool EhBoleto(string? formaPagamento) =>
+        formaPagamento?.Contains("boleto", StringComparison.OrdinalIgnoreCase) == true;
+
+    private static void AvisarSemBoleto() =>
+        MessageBox.Show("Este seguro não tem forma de pagamento em boleto, por isso não aparece no Controle de Boletos.",
+            "Ver boleto", MessageBoxButton.OK, MessageBoxImage.Information);
 
     // ── Comissão do colaborador por contrato Ren. Palma ───────────────────────
     // Regra:
