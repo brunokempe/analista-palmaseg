@@ -28,6 +28,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PastaProdutor>           PastasProdutor          { get; set; }
     public DbSet<FavoritoMenu>            FavoritosMenu           { get; set; }
 
+    // NFS-e
+    public DbSet<EmissorNfse>        EmissoresNfse        { get; set; }
+    public DbSet<CertificadoEmissor> CertificadosEmissor  { get; set; }
+    public DbSet<AliquotaMensal>     AliquotasMensais     { get; set; }
+    public DbSet<ServicoNfse>        ServicosNfse         { get; set; }
+    public DbSet<Tomador>            Tomadores            { get; set; }
+    public DbSet<NotaFiscalServico>  NotasFiscaisServico  { get; set; }
+    public DbSet<EventoNfse>         EventosNfse          { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Importacao>(e =>
@@ -165,6 +174,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        ConfigurarNfse(modelBuilder);
+
         // O app só lida com datas locais (sem fuso horário) — mapeia todas as colunas
         // DateTime para "timestamp without time zone" e normaliza o Kind para Unspecified,
         // já que o Npgsql rejeita DateTime.Now (Kind=Local) em colunas com fuso horário.
@@ -192,5 +203,76 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 }
             }
         }
+    }
+
+    private static void ConfigurarNfse(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Seguradora>(e =>
+        {
+            e.Property(x => x.Cnpj).HasMaxLength(14);
+            e.HasIndex(x => x.Cnpj).IsUnique().HasFilter("\"Cnpj\" IS NOT NULL");
+        });
+
+        modelBuilder.Entity<EmissorNfse>(e =>
+        {
+            e.Property(x => x.Cnpj).HasMaxLength(14);
+            e.HasIndex(x => x.Cnpj).IsUnique();
+            e.Property(x => x.CodigoMunicipioIbge).HasMaxLength(7);
+            e.Property(x => x.SerieDps).HasMaxLength(5);
+            e.HasOne(x => x.Certificado).WithOne(x => x.Emissor)
+                .HasForeignKey<CertificadoEmissor>(x => x.EmissorId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CertificadoEmissor>(e =>
+        {
+            e.HasIndex(x => x.EmissorId).IsUnique();
+        });
+
+        modelBuilder.Entity<AliquotaMensal>(e =>
+        {
+            e.HasIndex(x => new { x.EmissorId, x.Ano, x.Mes }).IsUnique();
+            e.Property(x => x.AliquotaIss).HasColumnType("numeric(7,4)");
+            e.Property(x => x.AliquotaTributosSimples).HasColumnType("numeric(7,4)");
+            e.HasOne(x => x.Emissor).WithMany().HasForeignKey(x => x.EmissorId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ServicoNfse>(e =>
+        {
+            e.Property(x => x.CodigoTributacaoNacional).HasMaxLength(6);
+            e.HasOne(x => x.Emissor).WithMany().HasForeignKey(x => x.EmissorId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Tomador>(e =>
+        {
+            e.Property(x => x.Documento).HasMaxLength(14);
+            e.HasIndex(x => x.Documento).IsUnique();
+            e.Ignore(x => x.DocumentoFormatado);
+        });
+
+        modelBuilder.Entity<NotaFiscalServico>(e =>
+        {
+            e.HasOne(x => x.Emissor).WithMany().HasForeignKey(x => x.EmissorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Servico).WithMany().HasForeignKey(x => x.ServicoId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Tomador).WithMany().HasForeignKey(x => x.TomadorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.ChaveAcesso).IsUnique().HasFilter("\"ChaveAcesso\" IS NOT NULL");
+            e.HasIndex(x => x.IdDps).IsUnique().HasFilter("\"IdDps\" IS NOT NULL");
+            e.HasIndex(x => new { x.Status, x.ProximaTentativaEm });
+            e.HasIndex(x => new { x.EmissorId, x.Competencia });
+            foreach (var p in new[]
+            {
+                nameof(NotaFiscalServico.ValorServico), nameof(NotaFiscalServico.DescontoIncondicionado),
+                nameof(NotaFiscalServico.ValorIss), nameof(NotaFiscalServico.TributosEstimados),
+                nameof(NotaFiscalServico.ValorLiquido),
+            })
+                e.Property(p).HasColumnType("numeric(18,2)");
+            e.Property(x => x.AliquotaIss).HasColumnType("numeric(7,4)");
+            e.Property(x => x.AliquotaTributos).HasColumnType("numeric(7,4)");
+        });
+
+        modelBuilder.Entity<EventoNfse>(e =>
+        {
+            e.HasOne(x => x.Nota).WithMany(x => x.Eventos).HasForeignKey(x => x.NotaId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.NotaId, x.Tipo, x.NumeroPedido }).IsUnique();
+        });
     }
 }
