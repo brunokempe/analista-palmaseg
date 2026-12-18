@@ -73,6 +73,9 @@ public partial class App : Application
                 services.AddTransient<ChaveApiNfseService>();
                 services.AddTransient<ApiNfseService>();
                 services.AddTransient<RecebimentoNfseService>();
+                services.AddSingleton<IClienteAssistenteNfse, ClienteAssistenteNfseClaude>();
+                services.AddTransient<FerramentasAssistenteNfse>();
+                services.AddTransient<AssistenteNfseService>();
                 services.AddHostedService<NfseFilaWorker>();
 
                 services.AddTransient<DatabaseInitializer>();
@@ -120,6 +123,7 @@ public partial class App : Application
                 services.AddTransient<NotasNfseViewModel>();
                 services.AddTransient<ImportarExtratoViewModel>();
                 services.AddTransient<RecebimentosNfseViewModel>();
+                services.AddTransient<AssistenteNfseViewModel>();
                 services.AddTransient<AcessosNfseViewModel>();
                 services.AddTransient<AuditoriaNfseViewModel>();
                 services.AddTransient<IntegracoesNfseViewModel>();
@@ -258,6 +262,7 @@ public partial class App : Application
         Add<NotasNfseViewModel, NotasNfseView>();
         Add<ImportarExtratoViewModel, ImportarExtratoView>();
         Add<RecebimentosNfseViewModel, RecebimentosNfseView>();
+        Add<AssistenteNfseViewModel, AssistenteNfseView>();
         Add<PainelNfseViewModel, PainelNfseView>();
         Add<NfseConfiguracaoViewModel, NfseConfiguracaoView>();
         Add<DistribuicaoProdutorViewModel, DistribuicaoProdutorView>();

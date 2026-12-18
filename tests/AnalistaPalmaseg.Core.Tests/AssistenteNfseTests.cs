@@ -5,7 +5,7 @@ using Anthropic.Models.Beta.Messages;
 namespace AnalistaPalmaseg.Core.Tests;
 
 /// <summary>Modelo falso: devolve respostas prontas, em ordem, e guarda o que recebeu.</summary>
-internal sealed class ClienteAssistenteRoteiro(params string[] respostasJson) : IClienteAssistenteNfse
+public sealed class ClienteAssistenteRoteiro(params string[] respostasJson) : IClienteAssistenteNfse
 {
     private int _i;
     public List<MessageCreateParams> Recebidos { get; } = [];
