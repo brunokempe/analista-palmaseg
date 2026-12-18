@@ -1,0 +1,26 @@
+<Window x:Class="AnalistaPalmaseg.App.Views.MotivoNfseDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        Title="Motivo" SizeToContent="Height" Width="480"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
+        Background="{DynamicResource MaterialDesign.Brush.Background}"
+        TextElement.FontFamily="{materialDesign:MaterialDesignFont}">
+    <StackPanel Margin="24">
+        <TextBlock x:Name="PromptText" FontSize="13" Margin="0,0,0,16" TextWrapping="Wrap"/>
+        <ComboBox x:Name="CodigoBox" DisplayMemberPath="Value" SelectedValuePath="Key" FontSize="13"
+                  Style="{StaticResource MaterialDesignOutlinedComboBox}"
+                  materialDesign:HintAssist.Hint="Motivo *" materialDesign:HintAssist.IsFloating="True" Margin="0,0,0,12"/>
+        <TextBox x:Name="MotivoBox" FontSize="13" Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                 materialDesign:HintAssist.Hint="Descrição do motivo (mín. 15 caracteres)" materialDesign:HintAssist.IsFloating="True"
+                 AcceptsReturn="False" MaxLength="255"/>
+        <TextBlock x:Name="ErroText" Foreground="Red" FontSize="11" Margin="4,4,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Voltar" IsCancel="True" Style="{StaticResource MaterialDesignFlatButton}"
+                    Height="36" Padding="20,0" Margin="0,0,8,0" Click="Cancel_Click"/>
+            <Button x:Name="OkButton" Content="Confirmar" IsDefault="True" Style="{StaticResource MaterialDesignRaisedButton}"
+                    Height="36" Padding="20,0" Click="OK_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

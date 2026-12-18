@@ -1,0 +1,294 @@
+<UserControl x:Class="AnalistaPalmaseg.App.Views.EmitirNotaView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             Background="{StaticResource PageBgBrush}">
+
+    <UserControl.Resources>
+        <Style x:Key="ColHeaderStyle" TargetType="DataGridColumnHeader"
+               BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="Campo" TargetType="TextBox" BasedOn="{StaticResource MaterialDesignOutlinedTextBox}">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="materialDesign:HintAssist.IsFloating" Value="True"/>
+        </Style>
+        <Style x:Key="Acao" TargetType="Button" BasedOn="{StaticResource MaterialDesignOutlinedButton}">
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="24,16,24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Cabeçalho -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+            <Border DockPanel.Dock="Right" Background="{StaticResource WarningLightBrush}" CornerRadius="12" Padding="12,4"
+                    VerticalAlignment="Center"
+                    Visibility="{Binding Homologacao, Converter={StaticResource BoolToVisibilityConverter}}">
+                <TextBlock Text="Ambiente de testes · notas sem valor fiscal" FontSize="12"/>
+            </Border>
+            <StackPanel Orientation="Horizontal">
+                <materialDesign:PackIcon Kind="FileDocumentEditOutline" Width="22" Height="22"
+                                         Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Text="Emitir nota" FontSize="16" FontWeight="SemiBold"
+                           VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}"/>
+                <ComboBox ItemsSource="{Binding Emissores}" SelectedItem="{Binding EmissorSelecionado}"
+                          DisplayMemberPath="RazaoSocial" Width="320" Margin="24,0,0,0" FontSize="13"
+                          materialDesign:HintAssist.Hint="Emissor (CNPJ)" Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                <ProgressBar IsIndeterminate="True" Width="80" Height="3" Margin="16,0,0,0" VerticalAlignment="Center"
+                             Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}"
+                             Style="{StaticResource MaterialDesignLinearProgressBar}" Foreground="{StaticResource PrimaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Aviso de bloqueio -->
+        <Border Grid.Row="1" Background="{StaticResource DangerLightBrush}" CornerRadius="6" Padding="12,8" Margin="0,0,0,12">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding AvisoBloqueio}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <TextBlock Text="{Binding AvisoBloqueio}" TextWrapping="Wrap" FontSize="13"/>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="440"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ══ Formulário ══ -->
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+                <materialDesign:Card Padding="20" UniformCornerRadius="8">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" Command="{Binding ImportarXmlCommand}"
+                                    Style="{StaticResource Acao}" Margin="0" ToolTip="Preencher a partir de uma nota anterior (XML)">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="FileImportOutline" Margin="0,0,4,0"/>
+                                    <TextBlock Text="IMPORTAR XML"/>
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="{Binding ModoTexto}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}"/>
+                        </DockPanel>
+
+                        <ComboBox ItemsSource="{Binding Servicos}" SelectedItem="{Binding ServicoSelecionado}" DisplayMemberPath="Nome"
+                                  materialDesign:HintAssist.Hint="Serviço *" materialDesign:HintAssist.IsFloating="True"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}" FontSize="13" Margin="0,0,0,12"/>
+
+                        <DockPanel Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" Command="{Binding AlternarNovoTomadorCommand}"
+                                    Style="{StaticResource Acao}" Margin="8,0,0,0" ToolTip="Novo tomador">
+                                <materialDesign:PackIcon Kind="AccountPlusOutline"/>
+                            </Button>
+                            <ComboBox ItemsSource="{Binding Tomadores}" SelectedItem="{Binding TomadorSelecionado}"
+                                      DisplayMemberPath="Nome" IsEditable="True" IsTextSearchEnabled="True"
+                                      materialDesign:HintAssist.Hint="Tomador *" materialDesign:HintAssist.IsFloating="True"
+                                      Style="{StaticResource MaterialDesignOutlinedComboBox}" FontSize="13"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding TomadorSelecionado.DocumentoFormatado}" FontSize="12" Margin="4,-8,0,12"
+                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+
+                        <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="1" CornerRadius="6"
+                                Padding="12" Margin="0,0,0,12"
+                                Visibility="{Binding NovoTomadorAberto, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <StackPanel>
+                                <TextBlock Text="Novo tomador (busca também no cadastro de Clientes)" FontSize="12" Margin="0,0,0,8"
+                                           Foreground="{StaticResource TextSecondaryBrush}"/>
+                                <TextBox Text="{Binding NovoTomadorDocumento, UpdateSourceTrigger=PropertyChanged}"
+                                         materialDesign:HintAssist.Hint="CPF ou CNPJ" Style="{StaticResource Campo}"/>
+                                <TextBox Text="{Binding NovoTomadorNome, UpdateSourceTrigger=PropertyChanged}"
+                                         materialDesign:HintAssist.Hint="Nome (se não estiver em Clientes)" Style="{StaticResource Campo}"/>
+                                <Button Content="ADICIONAR" Command="{Binding SalvarNovoTomadorCommand}"
+                                        Style="{StaticResource Acao}" HorizontalAlignment="Left" Margin="0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <DatePicker Grid.Column="0" SelectedDate="{Binding Competencia}" FontSize="13" Margin="0,0,0,12"
+                                        materialDesign:HintAssist.Hint="Competência *" materialDesign:HintAssist.IsFloating="True"
+                                        Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
+                            <CheckBox Grid.Column="2" Content="ISS retido pelo tomador" IsChecked="{Binding IssRetido}"
+                                      FontSize="13" VerticalAlignment="Center" Margin="0,0,0,12"/>
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding ValorServico, StringFormat={}{0:N2}}"
+                                     materialDesign:HintAssist.Hint="Valor do serviço (R$) *" Style="{StaticResource Campo}"/>
+                            <TextBox Grid.Column="2" Text="{Binding Desconto, StringFormat={}{0:N2}}"
+                                     materialDesign:HintAssist.Hint="Desconto incondicionado (R$)" Style="{StaticResource Campo}"/>
+                        </Grid>
+                        <TextBox Text="{Binding Descricao, UpdateSourceTrigger=PropertyChanged}" MaxLength="2000"
+                                 materialDesign:HintAssist.Hint="Descrição do serviço *" Style="{StaticResource Campo}"
+                                 AcceptsReturn="True" TextWrapping="Wrap" Height="110" VerticalContentAlignment="Top"/>
+
+                        <!-- Prévia -->
+                        <Border Background="{StaticResource PageBgBrush}" CornerRadius="6" Padding="12" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="{Binding PreviaAliquotas}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"
+                                           Margin="0,0,0,6"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="ISS" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding PreviaIss, StringFormat=C2}" FontSize="14" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Tributos estimados" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding PreviaTributos, StringFormat=C2}" FontSize="14" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Valor líquido" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding PreviaLiquido, StringFormat=C2}" FontSize="14" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="{Binding TextoBotaoEmitir}" Command="{Binding EmitirCommand}"
+                                    Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White"
+                                    Background="{StaticResource PrimaryBrush}" Margin="0,0,8,0"/>
+                            <Button Content="LIMPAR" Command="{Binding LimparFormularioCommand}"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </materialDesign:Card>
+            </ScrollViewer>
+
+            <!-- ══ Notas ══ -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Command="{Binding AtualizarNotasCommand}" Style="{StaticResource Acao}" Margin="0"
+                            ToolTip="Atualizar">
+                        <materialDesign:PackIcon Kind="Refresh"/>
+                    </Button>
+                    <TextBlock Text="Notas recentes" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                </DockPanel>
+
+                <materialDesign:Card Grid.Row="1" UniformCornerRadius="8">
+                    <DataGrid ItemsSource="{Binding Notas}" SelectedItem="{Binding NotaSelecionada}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True"
+                              SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal" FontSize="13"
+                              ColumnHeaderStyle="{StaticResource ColHeaderStyle}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="DPS" Binding="{Binding Dps}" Width="80"/>
+                            <DataGridTextColumn Header="NFS-e" Binding="{Binding NumeroNfse}" Width="70"/>
+                            <DataGridTextColumn Header="Tomador" Binding="{Binding Tomador}" Width="*"/>
+                            <DataGridTextColumn Header="Competência" Binding="{Binding Competencia, StringFormat=MM/yyyy}" Width="95"/>
+                            <DataGridTextColumn Header="Valor" Binding="{Binding Valor, StringFormat=C2}" Width="100"/>
+                            <DataGridTemplateColumn Header="Situação" Width="130">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="10" Padding="8,2" HorizontalAlignment="Left">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#E5E7EB"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Autorizada">
+                                                            <Setter Property="Background" Value="#D1FAE5"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Rejeitada">
+                                                            <Setter Property="Background" Value="#FEE2E2"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Erro">
+                                                            <Setter Property="Background" Value="#FEE2E2"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Transmitindo">
+                                                            <Setter Property="Background" Value="#E0E7FF"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="NaFila">
+                                                            <Setter Property="Background" Value="#FEF3C7"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding StatusTexto}" FontSize="12"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </materialDesign:Card>
+
+                <!-- Detalhe / ações da nota selecionada -->
+                <materialDesign:Card Grid.Row="2" Padding="16,12" UniformCornerRadius="8" Margin="0,12,0,0">
+                    <materialDesign:Card.Style>
+                        <Style TargetType="materialDesign:Card" BasedOn="{StaticResource {x:Type materialDesign:Card}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding NotaSelecionada}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </materialDesign:Card.Style>
+                    <StackPanel>
+                        <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,4">
+                            <Run Text="Chave:"/>
+                            <Run Text="{Binding NotaSelecionada.Nota.ChaveAcesso, Mode=OneWay}"/>
+                            <Run Text="  ·  Emitida por"/>
+                            <Run Text="{Binding NotaSelecionada.Nota.EmitidaPor, Mode=OneWay}"/>
+                        </TextBlock>
+                        <TextBlock Text="{Binding NotaSelecionada.Mensagem}" TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{StaticResource DangerBrush}" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <Button Content="DANFSE" Command="{Binding AbrirDanfseCommand}" Style="{StaticResource Acao}"
+                                    IsEnabled="{Binding TemDocumentos}"/>
+                            <Button Content="XML DA NFS-E" Command="{Binding SalvarXmlCommand}" CommandParameter="nfse"
+                                    Style="{StaticResource Acao}" IsEnabled="{Binding TemDocumentos}"/>
+                            <Button Content="XML DA DPS" Command="{Binding SalvarXmlCommand}" CommandParameter="dps"
+                                    Style="{StaticResource Acao}"/>
+                            <Button Content="CONSULTA PÚBLICA" Command="{Binding ConsultaPublicaCommand}" Style="{StaticResource Acao}"
+                                    IsEnabled="{Binding TemDocumentos}"/>
+                            <Button Content="COPIAR CHAVE" Command="{Binding CopiarChaveCommand}" Style="{StaticResource Acao}"
+                                    IsEnabled="{Binding TemDocumentos}"/>
+                            <Button Content="CORRIGIR E REENVIAR" Command="{Binding CorrigirCommand}" Style="{StaticResource Acao}"
+                                    IsEnabled="{Binding PodeCorrigir}"/>
+                            <Button Content="SUBSTITUIR" Command="{Binding SubstituirCommand}" Style="{StaticResource Acao}"
+                                    IsEnabled="{Binding PodeSubstituir}"/>
+                            <Button Content="CANCELAR NOTA" Command="{Binding CancelarNotaCommand}" Style="{StaticResource Acao}"
+                                    Foreground="#EF4444" BorderBrush="#EF4444" IsEnabled="{Binding PodeCancelar}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </materialDesign:Card>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

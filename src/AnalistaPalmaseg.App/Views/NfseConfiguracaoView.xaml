@@ -1,0 +1,420 @@
+<UserControl x:Class="AnalistaPalmaseg.App.Views.NfseConfiguracaoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             Background="{StaticResource PageBgBrush}">
+
+    <UserControl.Resources>
+        <Style x:Key="ColHeaderStyle" TargetType="DataGridColumnHeader"
+               BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="Campo" TargetType="TextBox" BasedOn="{StaticResource MaterialDesignOutlinedTextBox}">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="materialDesign:HintAssist.IsFloating" Value="True"/>
+        </Style>
+        <Style x:Key="Titulo" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+        </Style>
+        <Style x:Key="Grade" TargetType="DataGrid" BasedOn="{StaticResource MaterialDesignDataGrid}">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserDeleteRows" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="ColumnHeaderStyle" Value="{StaticResource ColHeaderStyle}"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="24,16,24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,16">
+            <materialDesign:PackIcon Kind="FileCogOutline" Width="22" Height="22"
+                                     Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBlock Text="Notas fiscais — Configuração" FontSize="16" FontWeight="SemiBold"
+                       VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}"/>
+            <ProgressBar IsIndeterminate="True" Width="80" Height="3" Margin="16,0,0,0" VerticalAlignment="Center"
+                         Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}"
+                         Style="{StaticResource MaterialDesignLinearProgressBar}" Foreground="{StaticResource PrimaryBrush}"/>
+        </StackPanel>
+
+        <TabControl Grid.Row="1" Style="{StaticResource MaterialDesignTabControl}">
+
+            <!-- ══ Emissores ══ -->
+            <TabItem Header="Emissores (CNPJs)">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="460"/>
+                    </Grid.ColumnDefinitions>
+
+                    <materialDesign:Card Grid.Column="0" Margin="0,0,12,0" UniformCornerRadius="8">
+                        <DataGrid ItemsSource="{Binding Emissores}" SelectedItem="{Binding EmissorSelecionado}"
+                                  Style="{StaticResource Grade}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Razão social" Binding="{Binding RazaoSocial}" Width="*"/>
+                                <DataGridTextColumn Header="CNPJ" Binding="{Binding Cnpj}" Width="140"/>
+                                <DataGridTextColumn Header="Ambiente" Binding="{Binding Ambiente}" Width="110"/>
+                                <DataGridTextColumn Header="Certificado até"
+                                                    Binding="{Binding Certificado.ValidoAte, StringFormat=dd/MM/yyyy}" Width="120"/>
+                                <DataGridCheckBoxColumn Header="Ativo" Binding="{Binding Ativo}" Width="60"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </materialDesign:Card>
+
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <!-- Dados fiscais -->
+                            <materialDesign:Card Padding="20" UniformCornerRadius="8" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Dados fiscais" Style="{StaticResource Titulo}"/>
+                                    <TextBox Text="{Binding EditCnpj, UpdateSourceTrigger=PropertyChanged}"
+                                             materialDesign:HintAssist.Hint="CNPJ" Style="{StaticResource Campo}"/>
+                                    <TextBox Text="{Binding Edit.RazaoSocial}" materialDesign:HintAssist.Hint="Razão social"
+                                             Style="{StaticResource Campo}"/>
+                                    <TextBox Text="{Binding Edit.InscricaoMunicipal}" materialDesign:HintAssist.Hint="Inscrição municipal"
+                                             Style="{StaticResource Campo}"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="70"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Text="{Binding Edit.CodigoMunicipioIbge}"
+                                                 materialDesign:HintAssist.Hint="Cód. IBGE do município" Style="{StaticResource Campo}"/>
+                                        <TextBox Grid.Column="2" Text="{Binding Edit.Municipio}"
+                                                 materialDesign:HintAssist.Hint="Município" Style="{StaticResource Campo}"/>
+                                        <TextBox Grid.Column="4" Text="{Binding Edit.Uf}" MaxLength="2"
+                                                 materialDesign:HintAssist.Hint="UF" Style="{StaticResource Campo}"/>
+                                    </Grid>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Text="{Binding Edit.Telefone}"
+                                                 materialDesign:HintAssist.Hint="Telefone" Style="{StaticResource Campo}"/>
+                                        <TextBox Grid.Column="2" Text="{Binding Edit.Email}"
+                                                 materialDesign:HintAssist.Hint="E-mail" Style="{StaticResource Campo}"/>
+                                    </Grid>
+                                    <ComboBox ItemsSource="{Binding OpcoesSimples}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                              SelectedValue="{Binding Edit.OpcaoSimplesNacional}"
+                                              materialDesign:HintAssist.Hint="Simples Nacional" materialDesign:HintAssist.IsFloating="True"
+                                              Style="{StaticResource MaterialDesignOutlinedComboBox}" FontSize="13" Margin="0,0,0,12"/>
+                                    <ComboBox ItemsSource="{Binding Ambientes}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                              SelectedValue="{Binding Edit.Ambiente}"
+                                              materialDesign:HintAssist.Hint="Ambiente" materialDesign:HintAssist.IsFloating="True"
+                                              Style="{StaticResource MaterialDesignOutlinedComboBox}" FontSize="13" Margin="0,0,0,12"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Text="{Binding Edit.SerieDps}"
+                                                 materialDesign:HintAssist.Hint="Série da DPS" Style="{StaticResource Campo}"/>
+                                        <TextBox Grid.Column="2" Text="{Binding Edit.ProximoNumeroDps}"
+                                                 materialDesign:HintAssist.Hint="Próximo nº da DPS" Style="{StaticResource Campo}"/>
+                                    </Grid>
+                                    <CheckBox Content="Ativo" IsChecked="{Binding Edit.Ativo}" FontSize="13" Margin="0,0,0,16"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="SALVAR" Command="{Binding SalvarEmissorCommand}"
+                                                Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White"
+                                                Background="{StaticResource PrimaryBrush}" Margin="0,0,8,0"/>
+                                        <Button Content="NOVO EMISSOR" Command="{Binding NovoEmissorCommand}"
+                                                Style="{StaticResource MaterialDesignOutlinedButton}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </materialDesign:Card>
+
+                            <!-- Certificado -->
+                            <materialDesign:Card Padding="20" UniformCornerRadius="8" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Certificado digital A1" Style="{StaticResource Titulo}"/>
+                                    <TextBlock Text="{Binding ResumoCertificado}" TextWrapping="Wrap" FontSize="12"
+                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12"/>
+                                    <Button Command="{Binding CarregarCertificadoCommand}"
+                                            Style="{StaticResource MaterialDesignOutlinedButton}" HorizontalAlignment="Left">
+                                        <StackPanel Orientation="Horizontal">
+                                            <materialDesign:PackIcon Kind="CertificateOutline" Margin="0,0,6,0"/>
+                                            <TextBlock Text="CARREGAR .PFX"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </materialDesign:Card>
+
+                            <!-- Alíquota mensal -->
+                            <materialDesign:Card Padding="20" UniformCornerRadius="8" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="Alíquota do mês" Style="{StaticResource Titulo}"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox Grid.Column="0" ItemsSource="{Binding Meses}" SelectedItem="{Binding AliqMes}"
+                                                  materialDesign:HintAssist.Hint="Mês" materialDesign:HintAssist.IsFloating="True"
+                                                  Style="{StaticResource MaterialDesignOutlinedComboBox}" FontSize="13"/>
+                                        <ComboBox Grid.Column="2" ItemsSource="{Binding Anos}" SelectedItem="{Binding AliqAno}"
+                                                  materialDesign:HintAssist.Hint="Ano" materialDesign:HintAssist.IsFloating="True"
+                                                  Style="{StaticResource MaterialDesignOutlinedComboBox}" FontSize="13"/>
+                                        <TextBox Grid.Column="4" Text="{Binding AliqIss, StringFormat={}{0:0.####}}"
+                                                 materialDesign:HintAssist.Hint="ISS (%)" Style="{StaticResource Campo}" Margin="0"/>
+                                        <TextBox Grid.Column="6" Text="{Binding AliqTributos, StringFormat={}{0:0.####}}"
+                                                 materialDesign:HintAssist.Hint="Simples / tributos (%)" Style="{StaticResource Campo}" Margin="0"/>
+                                    </Grid>
+                                    <Button Content="SALVAR ALÍQUOTA" Command="{Binding SalvarAliquotaCommand}"
+                                            Style="{StaticResource MaterialDesignOutlinedButton}" HorizontalAlignment="Left" Margin="0,12,0,12"/>
+                                    <DataGrid ItemsSource="{Binding Aliquotas}" Style="{StaticResource Grade}" MaxHeight="180">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Mês" Binding="{Binding Mes}" Width="50"/>
+                                            <DataGridTextColumn Header="Ano" Binding="{Binding Ano}" Width="60"/>
+                                            <DataGridTextColumn Header="ISS %" Binding="{Binding AliquotaIss, StringFormat={}{0:0.####}}" Width="*"/>
+                                            <DataGridTextColumn Header="Tributos %" Binding="{Binding AliquotaTributosSimples, StringFormat={}{0:0.####}}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </StackPanel>
+                            </materialDesign:Card>
+
+                            <!-- Checklist -->
+                            <materialDesign:Card Padding="20" UniformCornerRadius="8">
+                                <StackPanel>
+                                    <TextBlock Text="Pronto para emitir?" Style="{StaticResource Titulo}"/>
+                                    <ItemsControl ItemsSource="{Binding Checklist}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                    <materialDesign:PackIcon Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                        <materialDesign:PackIcon.Style>
+                                                            <Style TargetType="materialDesign:PackIcon">
+                                                                <Setter Property="Kind" Value="CloseCircleOutline"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Ok}" Value="True">
+                                                                        <Setter Property="Kind" Value="CheckCircleOutline"/>
+                                                                        <Setter Property="Foreground" Value="#10B981"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </materialDesign:PackIcon.Style>
+                                                    </materialDesign:PackIcon>
+                                                    <TextBlock Text="{Binding Descricao}" FontSize="13" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Detalhe}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                               Foreground="{StaticResource TextSecondaryBrush}"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </materialDesign:Card>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ══ Serviços ══ -->
+            <TabItem Header="Serviços">
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <ComboBox Grid.Row="0" ItemsSource="{Binding Emissores}" SelectedItem="{Binding EmissorSelecionado}"
+                              DisplayMemberPath="RazaoSocial" Width="360" HorizontalAlignment="Left" Margin="0,0,0,12"
+                              materialDesign:HintAssist.Hint="Emissor" materialDesign:HintAssist.IsFloating="True"
+                              Style="{StaticResource MaterialDesignOutlinedComboBox}" FontSize="13"/>
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="420"/>
+                        </Grid.ColumnDefinitions>
+                        <materialDesign:Card Grid.Column="0" Margin="0,0,12,0" UniformCornerRadius="8">
+                            <DataGrid ItemsSource="{Binding Servicos}" SelectedItem="{Binding ServicoSelecionado}"
+                                      Style="{StaticResource Grade}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Serviço" Binding="{Binding Nome}" Width="*"/>
+                                    <DataGridTextColumn Header="Cód. nacional" Binding="{Binding CodigoTributacaoNacional}" Width="110"/>
+                                    <DataGridCheckBoxColumn Header="ISS retido" Binding="{Binding IssRetidoPadrao}" Width="80"/>
+                                    <DataGridCheckBoxColumn Header="Ativo" Binding="{Binding Ativo}" Width="60"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </materialDesign:Card>
+                        <materialDesign:Card Grid.Column="1" Padding="20" UniformCornerRadius="8">
+                            <StackPanel>
+                                <TextBlock Text="Serviço" Style="{StaticResource Titulo}"/>
+                                <TextBox Text="{Binding EditServico.Nome}" materialDesign:HintAssist.Hint="Nome (ex.: Corretagem de seguros)"
+                                         Style="{StaticResource Campo}"/>
+                                <TextBox Text="{Binding EditServico.CodigoTributacaoNacional}"
+                                         materialDesign:HintAssist.Hint="Código de tributação nacional (6 dígitos)" Style="{StaticResource Campo}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding EditServico.CodigoTributacaoMunicipal}"
+                                             materialDesign:HintAssist.Hint="Cód. municipal (opcional)" Style="{StaticResource Campo}"/>
+                                    <TextBox Grid.Column="2" Text="{Binding EditServico.CodigoNbs}"
+                                             materialDesign:HintAssist.Hint="NBS (opcional)" Style="{StaticResource Campo}"/>
+                                </Grid>
+                                <TextBox Text="{Binding EditServico.DescricaoPadrao}" materialDesign:HintAssist.Hint="Descrição padrão"
+                                         Style="{StaticResource Campo}" AcceptsReturn="True" TextWrapping="Wrap" Height="90"
+                                         VerticalContentAlignment="Top"/>
+                                <CheckBox Content="ISS retido pelo tomador (padrão)" IsChecked="{Binding EditServico.IssRetidoPadrao}"
+                                          FontSize="13" Margin="0,0,0,8"/>
+                                <CheckBox Content="Ativo" IsChecked="{Binding EditServico.Ativo}" FontSize="13" Margin="0,0,0,16"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="SALVAR" Command="{Binding SalvarServicoCommand}"
+                                            Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White"
+                                            Background="{StaticResource PrimaryBrush}" Margin="0,0,8,0"/>
+                                    <Button Content="NOVO" Command="{Binding NovoServicoCommand}"
+                                            Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"/>
+                                    <Button Content="EXCLUIR" Command="{Binding ExcluirServicoCommand}"
+                                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                                            Foreground="#EF4444" BorderBrush="#EF4444"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </materialDesign:Card>
+                    </Grid>
+                </Grid>
+            </TabItem>
+
+            <!-- ══ Tomadores ══ -->
+            <TabItem Header="Tomadores">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="460"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" Margin="0,0,12,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" Content="BUSCAR" Command="{Binding CarregarTomadoresCommand}"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}" Margin="8,0,0,0"/>
+                            <TextBox Text="{Binding BuscaTomador, UpdateSourceTrigger=PropertyChanged}"
+                                     materialDesign:HintAssist.Hint="Nome ou CPF/CNPJ" Style="{StaticResource Campo}" Margin="0">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding CarregarTomadoresCommand}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+                        </DockPanel>
+                        <materialDesign:Card Grid.Row="1" UniformCornerRadius="8">
+                            <DataGrid ItemsSource="{Binding Tomadores}" SelectedItem="{Binding TomadorSelecionado}"
+                                      Style="{StaticResource Grade}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Nome" Binding="{Binding Nome}" Width="*"/>
+                                    <DataGridTextColumn Header="CPF/CNPJ" Binding="{Binding DocumentoFormatado}" Width="150"/>
+                                    <DataGridTextColumn Header="Tipo" Binding="{Binding TipoPessoa}" Width="80"/>
+                                    <DataGridTextColumn Header="Origem" Binding="{Binding Origem}" Width="90"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </materialDesign:Card>
+                    </Grid>
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <materialDesign:Card Padding="20" UniformCornerRadius="8">
+                            <StackPanel>
+                                <TextBlock Text="Tomador" Style="{StaticResource Titulo}"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Command="{Binding BuscarTomadorNoClienteCommand}"
+                                            ToolTip="Preencher com o cadastro de Clientes" Margin="8,0,0,12"
+                                            Style="{StaticResource MaterialDesignOutlinedButton}">
+                                        <materialDesign:PackIcon Kind="AccountSearchOutline"/>
+                                    </Button>
+                                    <TextBox Text="{Binding EditTomadorDocumento, UpdateSourceTrigger=PropertyChanged}"
+                                             materialDesign:HintAssist.Hint="CPF ou CNPJ" Style="{StaticResource Campo}"/>
+                                </DockPanel>
+                                <TextBox Text="{Binding EditTomador.Nome}" materialDesign:HintAssist.Hint="Nome / razão social"
+                                         Style="{StaticResource Campo}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding EditTomador.Email}" materialDesign:HintAssist.Hint="E-mail"
+                                             Style="{StaticResource Campo}"/>
+                                    <TextBox Grid.Column="2" Text="{Binding EditTomador.Telefone}" materialDesign:HintAssist.Hint="Telefone"
+                                             Style="{StaticResource Campo}"/>
+                                </Grid>
+                                <TextBlock Text="Endereço (opcional; vai na nota só se completo)" FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,8"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding EditTomador.Cep}" materialDesign:HintAssist.Hint="CEP"
+                                             Style="{StaticResource Campo}"/>
+                                    <TextBox Grid.Column="2" Text="{Binding EditTomador.CodigoMunicipioIbge}"
+                                             materialDesign:HintAssist.Hint="Cód. IBGE do município" Style="{StaticResource Campo}"/>
+                                </Grid>
+                                <TextBox Text="{Binding EditTomador.Logradouro}" materialDesign:HintAssist.Hint="Logradouro"
+                                         Style="{StaticResource Campo}"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="90"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding EditTomador.Numero}" materialDesign:HintAssist.Hint="Número"
+                                             Style="{StaticResource Campo}"/>
+                                    <TextBox Grid.Column="2" Text="{Binding EditTomador.Complemento}" materialDesign:HintAssist.Hint="Complemento"
+                                             Style="{StaticResource Campo}"/>
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="60"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding EditTomador.Bairro}" materialDesign:HintAssist.Hint="Bairro"
+                                             Style="{StaticResource Campo}"/>
+                                    <TextBox Grid.Column="2" Text="{Binding EditTomador.Municipio}" materialDesign:HintAssist.Hint="Município"
+                                             Style="{StaticResource Campo}"/>
+                                    <TextBox Grid.Column="4" Text="{Binding EditTomador.Uf}" MaxLength="2" materialDesign:HintAssist.Hint="UF"
+                                             Style="{StaticResource Campo}"/>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Button Content="SALVAR" Command="{Binding SalvarTomadorCommand}"
+                                            Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White"
+                                            Background="{StaticResource PrimaryBrush}" Margin="0,0,8,0"/>
+                                    <Button Content="NOVO" Command="{Binding NovoTomadorCommand}"
+                                            Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"/>
+                                    <Button Content="EXCLUIR" Command="{Binding ExcluirTomadorCommand}"
+                                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                                            Foreground="#EF4444" BorderBrush="#EF4444"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </materialDesign:Card>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

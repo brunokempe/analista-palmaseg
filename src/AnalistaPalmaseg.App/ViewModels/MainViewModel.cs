@@ -42,6 +42,7 @@ public partial class MainViewModel : ObservableObject
                               nameof(ApolicesItemsVisibility),
                               nameof(CadastrosItemsVisibility),
                               nameof(LeedsItemsVisibility),
+                              nameof(NotasFiscaisItemsVisibility),
                               nameof(GerenciadorItemsVisibility),
                               nameof(ComparativoItemsVisibility))]
     private bool _isSidebarExpanded = true;
@@ -67,6 +68,10 @@ public partial class MainViewModel : ObservableObject
     private bool _isLeedsExpanded = false;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NotasFiscaisItemsVisibility))]
+    private bool _isNotasFiscaisExpanded = false;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(GerenciadorItemsVisibility))]
     private bool _isGerenciadorExpanded = false;
 
@@ -80,6 +85,7 @@ public partial class MainViewModel : ObservableObject
     public Visibility ApolicesItemsVisibility    => !IsSidebarExpanded || IsApolicesExpanded    ? Visibility.Visible : Visibility.Collapsed;
     public Visibility CadastrosItemsVisibility   => !IsSidebarExpanded || IsCadastrosExpanded   ? Visibility.Visible : Visibility.Collapsed;
     public Visibility LeedsItemsVisibility       => !IsSidebarExpanded || IsLeedsExpanded       ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility NotasFiscaisItemsVisibility => !IsSidebarExpanded || IsNotasFiscaisExpanded ? Visibility.Visible : Visibility.Collapsed;
     public Visibility GerenciadorItemsVisibility => !IsSidebarExpanded || IsGerenciadorExpanded ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ComparativoItemsVisibility => !IsSidebarExpanded || IsComparativoExpanded ? Visibility.Visible : Visibility.Collapsed;
 
@@ -129,6 +135,10 @@ public partial class MainViewModel : ObservableObject
     // Leeds
     public LeadsViewModel LeadsVm { get; }
 
+    // Notas fiscais (NFS-e)
+    public EmitirNotaViewModel EmitirNotaVm { get; }
+    public NfseConfiguracaoViewModel NfseConfiguracaoVm { get; }
+
     // Metas (admin)
     public DefinicoesMetasViewModel DefinicoesMetasVm { get; }
     public DashboardMetasViewModel DashboardMetasVm { get; }
@@ -160,6 +170,8 @@ public partial class MainViewModel : ObservableObject
         LeadsViewModel leadsVm,
         DistribuicaoProdutorViewModel distribuicaoProdutorVm,
         PastasProdutorViewModel pastasProdutorVm,
+        EmitirNotaViewModel emitirNotaVm,
+        NfseConfiguracaoViewModel nfseConfiguracaoVm,
         RelatorioRenovacaoService relatorioRenovacaoService,
         FavoritoMenuService favoritoMenuService)
     {
@@ -191,6 +203,8 @@ public partial class MainViewModel : ObservableObject
         LeadsVm                = leadsVm;
         DistribuicaoProdutorVm = distribuicaoProdutorVm;
         PastasProdutorVm = pastasProdutorVm;
+        EmitirNotaVm = emitirNotaVm;
+        NfseConfiguracaoVm = nfseConfiguracaoVm;
         _relatorioRenovacaoService = relatorioRenovacaoService;
 
         WeakReferenceMessenger.Default.Register<AbrirClienteMessage>(this, (_, m) =>
@@ -226,6 +240,8 @@ public partial class MainViewModel : ObservableObject
             ["Clientes"] = ("Clientes", "AccountGroupOutline", NavClientesAsync),
             ["PastasProdutor"] = ("Pastas por Produtores", "FolderAccountOutline", NavPastasProdutorAsync),
             ["Leads"] = ("Cotações", "AccountConvertOutline", NavLeadsAsync),
+            ["EmitirNota"] = ("Emitir nota", "FileDocumentEditOutline", NavEmitirNotaAsync),
+            ["NfseConfiguracao"] = ("Notas fiscais — Configuração", "FileCogOutline", NavNfseConfiguracaoAsync),
             ["RelatorioEmissao"] = ("Emissões por produtor", "ChartLine", NavRelatorioEmissaoAsync),
             ["Dashboard"] = ("Dashboard", "ViewDashboardOutline", () => { NavDashboard(); return Task.CompletedTask; }),
             ["Renovacoes"] = ("Renovações (Comparativo)", "ClipboardTextOutline", () => { NavRenovacoes(); return Task.CompletedTask; }),
@@ -297,6 +313,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand] private void ToggleApolices()     => IsApolicesExpanded     = !IsApolicesExpanded;
     [RelayCommand] private void ToggleCadastros()    => IsCadastrosExpanded    = !IsCadastrosExpanded;
     [RelayCommand] private void ToggleLeeds()        => IsLeedsExpanded        = !IsLeedsExpanded;
+    [RelayCommand] private void ToggleNotasFiscais() => IsNotasFiscaisExpanded = !IsNotasFiscaisExpanded;
     [RelayCommand] private void ToggleGerenciador()  => IsGerenciadorExpanded  = !IsGerenciadorExpanded;
     [RelayCommand] private void ToggleComparativo()  => IsComparativoExpanded  = !IsComparativoExpanded;
 
@@ -440,6 +457,23 @@ public partial class MainViewModel : ObservableObject
         await LeadsVm.CarregarAsync();
         CurrentView = LeadsVm;
         TituloAtivo = "Leeds — Cotações";
+    }
+
+    [RelayCommand]
+    private async Task NavEmitirNotaAsync()
+    {
+        await EmitirNotaVm.CarregarAsync();
+        CurrentView = EmitirNotaVm;
+        TituloAtivo = "Emitir nota";
+    }
+
+    [RelayCommand]
+    private async Task NavNfseConfiguracaoAsync()
+    {
+        if (!IsAdmin) return;
+        await NfseConfiguracaoVm.CarregarAsync();
+        CurrentView = NfseConfiguracaoVm;
+        TituloAtivo = "Notas fiscais — Configuração";
     }
 
     [RelayCommand]

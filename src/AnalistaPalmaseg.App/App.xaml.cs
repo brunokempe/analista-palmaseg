@@ -105,6 +105,8 @@ public partial class App : Application
                 services.AddTransient<ControleBoletosViewModel>();
                 services.AddTransient<ClientesViewModel>();
                 services.AddTransient<LeadsViewModel>();
+                services.AddTransient<EmitirNotaViewModel>();
+                services.AddTransient<NfseConfiguracaoViewModel>();
                 services.AddTransient<DistribuicaoProdutorViewModel>();
                 services.AddTransient<PastasProdutorViewModel>();
                 services.AddTransient<MainViewModel>();
@@ -214,6 +216,8 @@ public partial class App : Application
         Add<ControleBoletosViewModel, ControleBoletosView>();
         Add<ClientesViewModel, ClientesView>();
         Add<LeadsViewModel, LeadsView>();
+        Add<EmitirNotaViewModel, EmitirNotaView>();
+        Add<NfseConfiguracaoViewModel, NfseConfiguracaoView>();
         Add<DistribuicaoProdutorViewModel, DistribuicaoProdutorView>();
         Add<PastasProdutorViewModel, PastasProdutorView>();
     }
