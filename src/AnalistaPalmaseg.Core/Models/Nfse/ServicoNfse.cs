@@ -9,7 +9,7 @@ public class ServicoNfse
 
     public string Nome { get; set; } = string.Empty;
 
-    /// <summary>cTribNac — código de tributação nacional (6 dígitos, ex.: 100101).</summary>
+    /// <summary>cTribNac — código de tributação nacional (6 dígitos, ex.: 100102 = corretagem de seguros).</summary>
     public string CodigoTributacaoNacional { get; set; } = string.Empty;
 
     /// <summary>cTribMun — código de tributação municipal (opcional, 3 dígitos).</summary>

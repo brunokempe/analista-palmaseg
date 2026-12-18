@@ -178,7 +178,11 @@
                             </Border.Style>
                             <StackPanel>
                                 <TextBlock Text="{Binding MensagemDetalhe}" TextWrapping="Wrap" FontSize="12"/>
+                                <TextBlock Text="{Binding CausaDetalhe}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0"
+                                           Visibility="{Binding CausaDetalhe, Converter={StaticResource NullToCollapsedConverter}}"/>
                                 <TextBlock Text="{Binding DicaDetalhe}" TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                                <TextBlock Text="{Binding CasosDetalhe}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0" Opacity="0.8"
+                                           Visibility="{Binding CasosDetalhe, Converter={StaticResource NullToCollapsedConverter}}"/>
                             </StackPanel>
                         </Border>
 

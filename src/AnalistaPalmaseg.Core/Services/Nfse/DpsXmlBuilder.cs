@@ -6,13 +6,22 @@ using AnalistaPalmaseg.Core.Models;
 namespace AnalistaPalmaseg.Core.Services.Nfse;
 
 /// <summary>
-/// Monta a DPS (Declaração de Prestação de Serviço) no leiaute da NFS-e Nacional v1.00
+/// Monta a DPS (Declaração de Prestação de Serviço) no leiaute da NFS-e Nacional
 /// e o pedido de registro de evento (cancelamento). A assinatura é feita depois, por <see cref="AssinaturaXml"/>.
 /// </summary>
 public static class DpsXmlBuilder
 {
     public const string Namespace = "http://www.sped.fazenda.gov.br/nfse";
-    public const string Versao = "1.00";
+
+    /// <summary>
+    /// Versão do leiaute por ambiente. A produção restrita (homologação) está no leiaute da reforma
+    /// tributária (NT 009, esquemas 1.02 de 08/12/2026), que exige finNFSe e indDest; a produção
+    /// segue no 1.01 até a Receita anunciar a virada.
+    /// </summary>
+    public static string VersaoLeiaute(AmbienteNfse ambiente) => ambiente == AmbienteNfse.Producao ? "1.01" : "1.02";
+
+    /// <summary>Leiaute com os campos da reforma tributária (finNFSe, indDest).</summary>
+    private static bool LeiauteRtc(AmbienteNfse ambiente) => VersaoLeiaute(ambiente) != "1.01";
 
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -25,9 +34,12 @@ public static class DpsXmlBuilder
         return $"DPS{codigoMunicipio.PadLeft(7, '0')}{tpInsc}{cnpjOuCpf.PadLeft(14, '0')}{serie.PadLeft(5, '0')}{numero.ToString(Inv).PadLeft(15, '0')}";
     }
 
-    /// <summary>"PRE" + chave(50) + tipo de evento(6) + nº do pedido(3).</summary>
-    public static string MontarIdEvento(string chaveAcesso, TipoEventoNfse tipo, int numeroPedido) =>
-        $"PRE{chaveAcesso}{(int)tipo:000000}{numeroPedido:000}";
+    /// <summary>
+    /// Leiaute 1.01: "PRE" + chave(50) + tipo de evento(6) + nº do pedido(3).
+    /// Leiaute 1.02: "PRE" + chave(50) + tipo de evento(6), sem o nº do pedido.
+    /// </summary>
+    public static string MontarIdEvento(string chaveAcesso, TipoEventoNfse tipo, int numeroPedido, AmbienteNfse ambiente) =>
+        LeiauteRtc(ambiente) ? $"PRE{chaveAcesso}{(int)tipo:000000}" : $"PRE{chaveAcesso}{(int)tipo:000000}{numeroPedido:000}";
 
     // ── DPS ───────────────────────────────────────────────────────────
 
@@ -46,7 +58,8 @@ public static class DpsXmlBuilder
 
         var id = MontarIdDps(emissor.CodigoMunicipioIbge, emissor.Cnpj, nota.SerieDps, nota.NumeroDps.Value);
         var doc = new XmlDocument { PreserveWhitespace = false };
-        var w = new Escritor(doc);
+        var w = new Escritor(doc, VersaoLeiaute(nota.Ambiente));
+        var rtc = LeiauteRtc(nota.Ambiente);
 
         var dps = w.Raiz("DPS");
         var inf = w.Filho(dps, "infDPS");
@@ -59,6 +72,7 @@ public static class DpsXmlBuilder
         w.Texto(inf, "nDPS", nota.NumeroDps.Value.ToString(Inv));
         w.Texto(inf, "dCompet", nota.Competencia.ToString("yyyy-MM-dd", Inv));
         w.Texto(inf, "tpEmit", "1"); // 1 = prestador
+        if (rtc) w.Texto(inf, "finNFSe", "0"); // 0 = NFS-e regular
         w.Texto(inf, "cLocEmi", emissor.CodigoMunicipioIbge);
 
         if (substituicao is not null)
@@ -99,6 +113,7 @@ public static class DpsXmlBuilder
         }
         w.TextoOpcional(toma, "fone", SomenteDigitos(tomador.Telefone));
         w.TextoOpcional(toma, "email", tomador.Email);
+        if (rtc) w.Texto(inf, "indDest", "0"); // 0 = destinatário é o próprio tomador
 
         // Serviço
         var serv = w.Filho(inf, "serv");
@@ -107,8 +122,9 @@ public static class DpsXmlBuilder
         var cServ = w.Filho(serv, "cServ");
         w.Texto(cServ, "cTribNac", servico.CodigoTributacaoNacional);
         w.TextoOpcional(cServ, "cTribMun", servico.CodigoTributacaoMunicipal);
+        if (rtc) w.TextoOpcional(cServ, "cNBS", servico.CodigoNbs); // no 1.02 vem antes de xDescServ
         w.Texto(cServ, "xDescServ", Limpar(nota.Descricao, 2000));
-        w.TextoOpcional(cServ, "cNBS", servico.CodigoNbs);
+        if (!rtc) w.TextoOpcional(cServ, "cNBS", servico.CodigoNbs);
 
         // Valores
         var valores = w.Filho(inf, "valores");
@@ -148,16 +164,16 @@ public static class DpsXmlBuilder
         if (xMotivo.Length < 15) throw new InvalidOperationException("Descreva o motivo do cancelamento com pelo menos 15 caracteres.");
 
         var doc = new XmlDocument();
-        var w = new Escritor(doc);
+        var w = new Escritor(doc, VersaoLeiaute(ambiente));
         var ped = w.Raiz("pedRegEvento");
         var inf = w.Filho(ped, "infPedReg");
-        inf.SetAttribute("Id", MontarIdEvento(chaveAcesso, TipoEventoNfse.Cancelamento, numeroPedido));
+        inf.SetAttribute("Id", MontarIdEvento(chaveAcesso, TipoEventoNfse.Cancelamento, numeroPedido, ambiente));
         w.Texto(inf, "tpAmb", ((int)ambiente).ToString(Inv));
         w.Texto(inf, "verAplic", Limitar(versaoAplicativo, 20));
         w.Texto(inf, "dhEvento", dataEvento.ToString("yyyy-MM-dd'T'HH:mm:sszzz", Inv));
         w.Texto(inf, "CNPJAutor", cnpjAutor);
         w.Texto(inf, "chNFSe", chaveAcesso);
-        w.Texto(inf, "nPedRegEvento", numeroPedido.ToString(Inv));
+        if (!LeiauteRtc(ambiente)) w.Texto(inf, "nPedRegEvento", numeroPedido.ToString(Inv)); // removido no 1.02
         var e = w.Filho(inf, "e101101");
         w.Texto(e, "xDesc", "Cancelamento de NFS-e");
         w.Texto(e, "cMotivo", codigoMotivo);
@@ -177,6 +193,7 @@ public static class DpsXmlBuilder
         if (nota.Descricao.Length > 2000) erros.Add("Descrição do serviço com mais de 2000 caracteres.");
         if (nota.Competencia.Date > DateTime.Today) erros.Add("A competência não pode ser futura.");
         if (nota.SerieDps.Length is 0 or > 5 || !nota.SerieDps.All(char.IsDigit)) erros.Add("Série da DPS inválida.");
+        if (nota.IssRetido && nota.Tomador is { } t && FaltasEnderecoRetencao(t) is { } faltas) erros.Add(faltas);
 
         if (substituicao is not null)
         {
@@ -191,7 +208,24 @@ public static class DpsXmlBuilder
         if (erros.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, erros));
     }
 
-    private static bool EnderecoCompleto(Tomador t) =>
+    /// <summary>
+    /// E0237: com ISS retido pelo tomador, a Sefin exige o endereço nacional completo dele na DPS.
+    /// Devolve a mensagem com o que falta, ou null se o endereço está completo.
+    /// </summary>
+    public static string? FaltasEnderecoRetencao(Tomador t)
+    {
+        if (EnderecoCompleto(t)) return null;
+        var faltam = new List<string>();
+        if (t.Cep is not { Length: 8 }) faltam.Add("CEP");
+        if (t.CodigoMunicipioIbge is not { Length: 7 }) faltam.Add("código IBGE do município");
+        if (string.IsNullOrWhiteSpace(t.Logradouro)) faltam.Add("logradouro");
+        if (string.IsNullOrWhiteSpace(t.Numero)) faltam.Add("número");
+        if (string.IsNullOrWhiteSpace(t.Bairro)) faltam.Add("bairro");
+        return $"Com ISS retido pelo tomador, a Sefin exige o endereço completo de {t.Nome} (rejeição E0237). " +
+               $"Falta: {string.Join(", ", faltam)}. Complete em Configuração da NFS-e › Tomadores.";
+    }
+
+    public static bool EnderecoCompleto(Tomador t) =>
         t.CodigoMunicipioIbge is { Length: 7 } && t.Cep is { Length: 8 } &&
         !string.IsNullOrWhiteSpace(t.Logradouro) && !string.IsNullOrWhiteSpace(t.Numero) &&
         !string.IsNullOrWhiteSpace(t.Bairro);
@@ -212,13 +246,13 @@ public static class DpsXmlBuilder
         return Limitar(sb.ToString().Replace("\n", " ").Trim(), max);
     }
 
-    private sealed class Escritor(XmlDocument doc)
+    private sealed class Escritor(XmlDocument doc, string versao)
     {
         public XmlElement Raiz(string nome)
         {
             doc.AppendChild(doc.CreateXmlDeclaration("1.0", "UTF-8", null));
             var e = doc.CreateElement(nome, Namespace);
-            e.SetAttribute("versao", Versao);
+            e.SetAttribute("versao", versao);
             doc.AppendChild(e);
             return e;
         }

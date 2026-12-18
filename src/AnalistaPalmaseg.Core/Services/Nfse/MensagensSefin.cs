@@ -1,18 +1,47 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace AnalistaPalmaseg.Core.Services.Nfse;
 
-/// <summary>Mensagem de rejeição pronta para a tela: o texto original e, quando possível, o que fazer.</summary>
-public record ExplicacaoRejeicao(string Mensagem, string? Dica);
+/// <summary>
+/// Mensagem de rejeição pronta para a tela: o texto original e, quando possível, o que fazer.
+/// <see cref="Conhecida"/> é a entrada da base de conhecimento, quando o código já foi resolvido antes.
+/// </summary>
+public record ExplicacaoRejeicao(string Mensagem, string? Dica, RejeicaoConhecida? Conhecida = null);
+
+/// <summary>Uma rejeição já estudada: causa, correção e os casos em que apareceu.</summary>
+public record RejeicaoConhecida(string Codigo, string Titulo, string Causa, string ComoCorrigir, string? Onde,
+    IReadOnlyList<CasoRejeicao> Casos);
+
+public record CasoRejeicao(string Data, string? Ambiente, string Contexto, string Solucao);
 
 /// <summary>
 /// Traduz rejeições (da Sefin, do XSD ou das regras locais) em uma dica de correção.
-/// Reconhece por palavra-chave na mensagem, não por uma tabela de códigos: a mensagem da Sefin
-/// sempre vem junto e é mostrada na íntegra; a dica só ajuda a achar o campo.
+/// Primeiro procura o código na base de conhecimento (BaseRejeicoes.json, ver docs/NFSE_REJEICOES.md);
+/// sem entrada, cai nas palavras-chave da mensagem. A mensagem da Sefin é sempre mostrada na íntegra.
 /// </summary>
 public static class MensagensSefin
 {
+    private static readonly Lazy<IReadOnlyDictionary<string, RejeicaoConhecida>> _base = new(CarregarBase);
+
+    /// <summary>Todas as rejeições da base, por código.</summary>
+    public static IReadOnlyDictionary<string, RejeicaoConhecida> Base => _base.Value;
+
+    private static IReadOnlyDictionary<string, RejeicaoConhecida> CarregarBase()
+    {
+        using var s = typeof(MensagensSefin).Assembly.GetManifestResourceStream("BaseRejeicoes.json")
+            ?? throw new InvalidOperationException("BaseRejeicoes.json não embutido no assembly.");
+        using var doc = JsonDocument.Parse(s);
+        var opcoes = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var lista = doc.RootElement.GetProperty("rejeicoes").Deserialize<List<RejeicaoConhecida>>(opcoes) ?? [];
+        return lista.ToDictionary(r => r.Codigo.Trim().ToUpperInvariant());
+    }
+
+    /// <summary>Código da Sefin no começo da mensagem ("E0120 - ..."), quando o código não veio separado.</summary>
+    private static readonly Regex CodigoNaMensagem = new(@"^\s*(E\d{4})\b", RegexOptions.IgnoreCase);
+
     private static readonly (string[] Termos, string Dica)[] Regras =
     [
         (["xmotivo"], "Descreva o motivo (mínimo de 15 caracteres) e reenvie."),
@@ -40,6 +69,13 @@ public static class MensagensSefin
             _ when texto.StartsWith(codigo, StringComparison.OrdinalIgnoreCase) => "",
             _ => $"{codigo} · ",
         };
+
+        var chave = (codigo is { Length: > 0 } && codigo is not ("LOCAL" or "XSD") ? codigo
+            : CodigoNaMensagem.Match(texto) is { Success: true } m ? m.Groups[1].Value : null)?.Trim().ToUpperInvariant();
+        if (chave is not null && Base.TryGetValue(chave, out var conhecida))
+            return new ExplicacaoRejeicao(prefixo + texto,
+                $"{conhecida.Titulo}. {conhecida.ComoCorrigir}" + (conhecida.Onde is null ? "" : $" (Onde: {conhecida.Onde}.)"),
+                conhecida);
 
         var normal = SemAcento(texto).ToLowerInvariant();
         string? dica = null;

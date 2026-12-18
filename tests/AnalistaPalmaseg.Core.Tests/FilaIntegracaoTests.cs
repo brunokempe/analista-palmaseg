@@ -120,7 +120,7 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
     }
 
     [SkippableFact]
-    public async Task Emite_autoriza_e_baixa_danfse()
+    public async Task Emite_autoriza_e_gera_danfse()
     {
         Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
         var pedido = await PrepararAsync();
@@ -139,7 +139,8 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
         Assert.Equal("549", lida.NumeroNfse);
         Assert.NotNull(lida.XmlDps);
         Assert.Contains("<Signature", lida.XmlDps);
-        Assert.NotNull(lida.DanfsePdf);
+        var pdf = await notas.ObterDanfseAsync(nota.Id);
+        Assert.Equal("%PDF", Encoding.ASCII.GetString(pdf, 0, 4));
 
         var ev = await notas.CancelarAsync(nota.Id, "1", "Erro no valor da comissão informada", "teste");
         Assert.Equal(StatusEventoNfse.Registrado, ev.Status);
@@ -845,76 +846,5 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
         Assert.Equal(d.Id, pend.NotaId);
         Assert.Equal(2, (await rec.GetLancamentosAsync(pedido.EmissorId, SituacaoLancamento.Pendente, null, null)).Count);
         Assert.Equal(1, RecebimentoNfseService.Resumir([pend]).PorFaixa[0].Quantidade);
-    }
-
-    [SkippableFact]
-    public async Task Assistente_consulta_prepara_rascunho_e_so_emite_com_clique()
-    {
-        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
-        var pedido = await PrepararAsync();
-        var (notas, emissores, cadastro) = Servicos();
-        await notas.EmitirAsync(pedido with { ValorServico = 300m }, "teste");
-        while (await notas.ProcessarProximaAsync()) { }
-        var mes = DateTime.Today.ToString("yyyy-MM");
-
-        var roteiro = new ClienteAssistenteRoteiro(
-            ClienteAssistenteRoteiro.Ferramenta("t1", "listar_cnpjs", new { }),
-            ClienteAssistenteRoteiro.Ferramenta("t2", "buscar_tomadores", new { texto = "fulano" }),
-            ClienteAssistenteRoteiro.Ferramenta("t3", "preparar_nota", new
-            {
-                emissor_id = pedido.EmissorId, servico_id = pedido.ServicoId, tomador_id = pedido.TomadorId,
-                valor_servico = 300, competencia = mes, descricao = "Comissão apólice 999",
-            }),
-            ClienteAssistenteRoteiro.Texto("Preparei o rascunho 1. Revise e clique em Emitir."));
-        var ferramentas = new FerramentasAssistenteNfse(_factory, emissores, cadastro, new ConsultaNfseService(_factory), new RecebimentoNfseService(_factory));
-        var servico = new AssistenteNfseService(roteiro, ferramentas, notas, new NfseOptions());
-        var conversa = servico.NovaConversa(PermissoesNfse.Administrador, "teste");
-
-        var resposta = await conversa.EnviarAsync("emite uma nota de 300 reais para o Fulano, comissão apólice 999");
-        Assert.Equal("Preparei o rascunho 1. Revise e clique em Emitir.", resposta.Texto);
-        Assert.Equal(["CNPJs e serviços", "tomadores", "rascunho de nota"], resposta.Consultas);
-        var rascunho = Assert.Single(resposta.NovosRascunhos);
-        Assert.Equal(6m, rascunho.ValorIss);                     // 2% de 300
-        Assert.Contains(rascunho.Avisos, a => a.Contains("mesmo valor"));   // já existe nota igual no mês
-        Assert.Equal(4, roteiro.Recebidos.Count);
-
-        // O histórico reenviado tem a pergunta, cada resposta do modelo como veio e os resultados das ferramentas.
-        var mensagens = roteiro.Recebidos[^1]["messages"]!.AsArray();
-        Assert.Equal("system", mensagens[0]!["role"]!.GetValue<string>());
-        Assert.Equal(8, mensagens.Count);   // system, user, 3 × (assistant + tool)
-        Assert.Equal("pensando em t3", mensagens[^2]!["reasoning"]!.GetValue<string>());
-        var resultado = mensagens[^1]!;
-        Assert.Equal("tool", resultado["role"]!.GetValue<string>());
-        Assert.Equal("t3", resultado["tool_call_id"]!.GetValue<string>());
-        Assert.Contains("\"emitida\":false", resultado["content"]!.GetValue<string>());
-        Assert.Contains("FULANO DE TESTE", mensagens[5]!["content"]!.GetValue<string>());
-        Assert.Equal(5, roteiro.Recebidos[0]["tools"]!.AsArray().Count);
-
-        // Nada foi emitido até o clique.
-        await using (var ctx = _factory.CreateDbContext())
-            Assert.Equal(1, await ctx.NotasFiscaisServico.CountAsync(n => n.ValorServico == 300m));
-        var nota = await servico.EmitirRascunhoAsync(conversa, rascunho);
-        Assert.Equal(StatusNota.NaFila, nota.Status);
-        Assert.Equal("Comissão apólice 999", nota.Descricao);
-
-        // Sem permissão de emitir: a ferramenta devolve erro ao modelo e não cria rascunho.
-        var soVer = PermissoesNfse.De([new AcessoNfse { UsuarioId = 1, EmissorId = pedido.EmissorId, Perfil = PerfilNfse.Consulta }], DateTime.Today);
-        var roteiro2 = new ClienteAssistenteRoteiro(
-            ClienteAssistenteRoteiro.Ferramenta("u1", "preparar_nota", new
-            {
-                emissor_id = pedido.EmissorId, servico_id = pedido.ServicoId, tomador_id = pedido.TomadorId,
-                valor_servico = 10, competencia = mes, descricao = "Comissão teste",
-            }),
-            ClienteAssistenteRoteiro.Texto("Você não tem permissão para emitir por este CNPJ."));
-        var conversa2 = new AssistenteNfseService(roteiro2, ferramentas, notas, new NfseOptions()).NovaConversa(soVer, "consulta");
-        var r2 = await conversa2.EnviarAsync("emite 10 reais pro fulano");
-        Assert.Empty(r2.NovosRascunhos);
-        Assert.StartsWith("Erro: Você não tem permissão para emitir", roteiro2.Recebidos[^1]["messages"]!.AsArray()[^1]!["content"]!.GetValue<string>());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => servico.EmitirRascunhoAsync(conversa2, rascunho));
-
-        // Falha no meio (roteiro acaba): o histórico volta ao ponto de antes da pergunta.
-        var antes = conversa2.TamanhoHistorico;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => conversa2.EnviarAsync("e agora?"));
-        Assert.Equal(antes, conversa2.TamanhoHistorico);
     }
 }

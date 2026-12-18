@@ -39,7 +39,7 @@ public static class NotaAcoes
     public static void ConsultaPublica(NotaFiscalServico nota)
     {
         if (nota.ChaveAcesso is { } chave)
-            Process.Start(new ProcessStartInfo(SefinClient.UrlConsultaPublica(chave)) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(SefinClient.UrlConsultaPublica(chave, nota.Ambiente)) { UseShellExecute = true });
     }
 
     public static void CopiarChave(NotaFiscalServico nota)

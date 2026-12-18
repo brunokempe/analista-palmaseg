@@ -411,7 +411,17 @@ public partial class EmitirNotaViewModel : ObservableObject
             if (doc_ is null || vServ is null)
                 throw new InvalidOperationException("O arquivo não parece ser um XML de NFS-e/DPS nacional.");
 
-            var tomador = await _cadastroService.GarantirTomadorAsync(new Tomador { Documento = doc_, Nome = nome ?? doc_ });
+            // Endereço do tomador: a Sefin o exige quando o ISS é retido (E0237). Só completa campos vazios do cadastro.
+            string? Toma(string caminho) => Valor("//*[local-name()='toma']/" +
+                string.Join("/", caminho.Split('/').Select(p => $"*[local-name()='{p}']")));
+            var cMun = Toma("end/endNac/cMun");
+            var tomador = await _cadastroService.GarantirTomadorAsync(new Tomador
+            {
+                Documento = doc_, Nome = nome ?? doc_,
+                Cep = Toma("end/endNac/CEP"), CodigoMunicipioIbge = cMun, Uf = GeradorDanfse.Uf(cMun),
+                Logradouro = Toma("end/xLgr"), Numero = Toma("end/nro"), Complemento = Toma("end/xCpl"), Bairro = Toma("end/xBairro"),
+                Telefone = Toma("fone"), Email = Toma("email"),
+            });
             await CarregarTomadoresAsync();
             TomadorSelecionado = Tomadores.FirstOrDefault(t => t.Id == tomador.Id);
             ServicoSelecionado = Servicos.FirstOrDefault(s => s.CodigoTributacaoNacional == cTrib) ?? ServicoSelecionado;

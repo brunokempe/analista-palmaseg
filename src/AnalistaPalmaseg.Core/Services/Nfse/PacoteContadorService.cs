@@ -37,6 +37,7 @@ public class PacoteContadorService(IDbContextFactory<AppDbContext> contextFactor
         if (notas.Count == 0)
             throw new InvalidOperationException($"Nenhuma nota autorizada em {inicio:MM/yyyy} para {emissor.RazaoSocial}.");
 
+        var municipios = await NotaFiscalService.NomesMunicipiosAsync(ctx);
         int semXml = 0, semPdf = 0;
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
@@ -48,7 +49,8 @@ public class PacoteContadorService(IDbContextFactory<AppDbContext> contextFactor
                 var nome = $"NFSe_{n.NumeroNfse ?? $"DPS{n.NumeroDps}"}";
                 if (n.XmlNfse is { Length: > 0 }) Adicionar(zip, $"xml/{nome}.xml", Encoding.UTF8.GetBytes(n.XmlNfse));
                 else semXml++;
-                if (n.DanfsePdf is { Length: > 0 }) Adicionar(zip, $"danfse/{nome}.pdf", n.DanfsePdf);
+                if (n.XmlNfse is { Length: > 0 })
+                    Adicionar(zip, $"danfse/{nome}.pdf", GeradorDanfse.Gerar(n.XmlNfse, n.Status, municipios.GetValueOrDefault));
                 else semPdf++;
                 foreach (var ev in n.Eventos.Where(ev => ev.XmlRetorno is { Length: > 0 }))
                     Adicionar(zip, $"eventos/{nome}_{ev.Tipo}_{ev.NumeroPedido}.xml", Encoding.UTF8.GetBytes(ev.XmlRetorno!));

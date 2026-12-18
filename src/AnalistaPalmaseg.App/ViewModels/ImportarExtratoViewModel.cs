@@ -53,7 +53,7 @@ public partial class ItemExtratoVm : ObservableObject
     public EdicaoItemExtrato ParaEdicao() => new(Item.Id, Selecionado, Segurado, Documento, Valor);
 }
 
-/// <summary>Notas Fiscais › Importar extrato: lê o PDF com IA, revisa e emite em lote.</summary>
+/// <summary>Notas Fiscais › Importar extrato: lê o PDF (leitor local, sem IA), revisa e emite em lote.</summary>
 public partial class ImportarExtratoViewModel(
     EmissorNfseService emissorService,
     CadastroNfseService cadastroService,
@@ -218,7 +218,7 @@ public partial class ImportarExtratoViewModel(
         try { sessao.Nfse.Exigir(EmissorSelecionado.Id, AcaoNfse.Emitir); }
         catch (Exception ex) { NotaAcoes.Aviso(ex.Message); return; }
         IsLoading = true;
-        Progresso = "Lendo o extrato com IA. Pode levar até alguns minutos em extratos grandes…";
+        Progresso = "Lendo o extrato…";
         try
         {
             var pdf = await File.ReadAllBytesAsync(dlg.FileName);

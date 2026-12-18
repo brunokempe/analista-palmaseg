@@ -232,6 +232,31 @@ public partial class NfseConfiguracaoViewModel(
         EditServico = new ServicoNfse { EmissorId = EmissorSelecionado?.Id ?? 0 };
     }
 
+    /// <summary>
+    /// Preenche o formulário com os dados de corretagem de seguros:
+    /// cTribNac 100102 (LC 116/2003, subitem 10.01, desdobro 02) e
+    /// NBS 1.0906.11.00 (agenciamento e corretagem de seguros, exceto saúde).
+    /// Mantém Id e Ativo do serviço em edição; não salva.
+    /// </summary>
+    [RelayCommand]
+    private void PreencherCorretagemSeguros()
+    {
+        var atual = EditServico;
+        EditServico = new ServicoNfse
+        {
+            Id = atual.Id,
+            EmissorId = EmissorSelecionado?.Id ?? atual.EmissorId,
+            Ativo = atual.Ativo,
+            Nome = string.IsNullOrWhiteSpace(atual.Nome) ? "Corretagem de Seguros" : atual.Nome,
+            CodigoTributacaoNacional = "100102",
+            CodigoTributacaoMunicipal = atual.CodigoTributacaoMunicipal,
+            CodigoNbs = "109061100",
+            DescricaoPadrao = "Comissão de corretagem de seguros referente à intermediação de contratos de seguro " +
+                              "junto à seguradora, conforme extrato de comissões da competência.",
+            IssRetidoPadrao = false,
+        };
+    }
+
     [RelayCommand]
     private async Task SalvarServicoAsync()
     {

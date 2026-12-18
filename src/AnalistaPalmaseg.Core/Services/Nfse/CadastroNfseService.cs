@@ -29,7 +29,7 @@ public class CadastroNfseService(IDbContextFactory<AppDbContext> contextFactory)
         if (servico.EmissorId == 0) throw new InvalidOperationException("Selecione o emissor do serviço.");
         if (servico.Nome.Length == 0) throw new InvalidOperationException("Informe o nome do serviço.");
         if (servico.CodigoTributacaoNacional.Length != 6)
-            throw new InvalidOperationException("Código de tributação nacional deve ter 6 dígitos (ex.: 100101).");
+            throw new InvalidOperationException("Código de tributação nacional deve ter 6 dígitos (ex.: 100102 = corretagem de seguros).");
         if (servico.CodigoTributacaoMunicipal is { Length: not 3 })
             throw new InvalidOperationException("Código de tributação municipal deve ter 3 dígitos.");
         if (servico.CodigoNbs is { Length: not 9 })

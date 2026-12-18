@@ -1,0 +1,65 @@
+{
+  "$comentario": "Base de conhecimento de rejeições da NFS-e. Uma entrada por código da Sefin. Ao resolver uma rejeição nova, acrescente a entrada (ou um caso numa entrada existente). Veja docs/NFSE_REJEICOES.md.",
+  "rejeicoes": [
+    {
+      "codigo": "E0120",
+      "titulo": "Inscrição municipal do prestador não deve ser informada",
+      "causa": "O município não registrou informações complementares do emissor no Cadastro Nacional de Contribuintes (CNC NFS-e). Sem esse registro, a Sefin não aceita a IM na DPS.",
+      "comoCorrigir": "Apague a inscrição municipal do emissor e reenvie a nota. Se a prefeitura passar a cadastrar o emissor no CNC e a Sefin exigir a IM, preencha o campo de novo.",
+      "onde": "Configuração da NFS-e › Emissores (CNPJs) › Inscrição municipal; depois Notas › CORRIGIR E REENVIAR",
+      "casos": [
+        {
+          "data": "2026-12-18",
+          "ambiente": "homologacao",
+          "contexto": "Palma & Palma (São João da Boa Vista/SP) com IM 8461 cadastrada.",
+          "solucao": "IM apagada do emissor; a rejeição seguinte já foi de regra de ISS (E0657)."
+        }
+      ]
+    },
+    {
+      "codigo": "E0237",
+      "titulo": "Endereço do tomador obrigatório quando o ISS é retido",
+      "causa": "Com ISS retido pelo tomador, a Sefin exige o endereço nacional completo do tomador na DPS (CEP, município, logradouro, número e bairro). O gestor só envia o endereço quando ele está completo no cadastro.",
+      "comoCorrigir": "Complete o endereço do tomador e clique em CORRIGIR E REENVIAR. Desde 18/12/2026 o gestor bloqueia esse caso antes de enviar e diz o que falta; a importação de XML também passou a trazer o endereço do tomador.",
+      "onde": "Configuração da NFS-e › Tomadores; depois Notas › CORRIGIR E REENVIAR",
+      "casos": [
+        {
+          "data": "2026-12-18",
+          "ambiente": "homologacao",
+          "contexto": "DPS 1-3 para a Tokio Marine, ISS retido, tomador criado pela importação de XML só com CNPJ e nome.",
+          "solucao": "Endereço da Tokio Marine completado no cadastro (Rua Sampaio Viana, 44, Paraíso, São Paulo/SP, CEP 04004-902) e nota reenviada."
+        }
+      ]
+    },
+    {
+      "codigo": "E0657",
+      "titulo": "Retenção do ISS em desacordo com as regras do município",
+      "causa": "O município parametriza na Sefin, por serviço e por tomador, se o ISS deve ou não ser retido. A nota foi com a opção contrária.",
+      "comoCorrigir": "Reenvie invertendo a opção 'ISS retido pelo tomador'. Se a retenção for exigida para aquele tomador, marque 'ISS retido' como padrão no serviço (após confirmar com o contador) para as próximas notas.",
+      "onde": "Notas › CORRIGIR E REENVIAR › ISS retido pelo tomador; padrão em Configuração da NFS-e › Serviços",
+      "casos": [
+        {
+          "data": "2026-12-18",
+          "ambiente": "homologacao",
+          "contexto": "São João da Boa Vista/SP, corretagem de seguros (100102), tomador Porto Seguro Cia. de Seguros Gerais, enviada sem retenção.",
+          "solucao": "Reenviada com ISS retido pelo tomador: autorizada (NFS-e nº 1)."
+        }
+      ]
+    },
+    {
+      "codigo": "E1235",
+      "titulo": "Falha no esquema XML da DPS",
+      "causa": "O XML enviado não segue o leiaute vigente da Sefin. A mensagem traz o campo ou atributo com problema.",
+      "comoCorrigir": "Leia o nome do campo na mensagem. Se for a versão do leiaute ('versao') ou um campo novo obrigatório, é correção no gestor (atualizar o leiaute e os esquemas em Schemas/Nfse), não no cadastro. Se for um dado (CNPJ, CEP, valor), corrija o cadastro e reenvie.",
+      "onde": "Desenvolvimento do gestor (leiaute) ou cadastro indicado na mensagem",
+      "casos": [
+        {
+          "data": "2026-12-18",
+          "ambiente": "homologacao",
+          "contexto": "Atributo versao='1.00' recusado: a produção restrita passou para o leiaute 1.02 (esquemas de 08/12/2026), que exige finNFSe e indDest e muda a posição do cNBS.",
+          "solucao": "Gestor passou a montar a DPS em 1.02 na homologação e 1.01 na produção, e a validar contra os esquemas oficiais antes de transmitir."
+        }
+      ]
+    }
+  ]
+}

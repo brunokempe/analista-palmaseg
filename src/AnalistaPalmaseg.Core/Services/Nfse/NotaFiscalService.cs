@@ -140,9 +140,10 @@ public class NotaFiscalService(
         var emissor = await ctx.EmissoresNfse.AsNoTracking().FirstAsync(e => e.Id == p.EmissorId);
         var servico = await ctx.ServicosNfse.AsNoTracking().FirstOrDefaultAsync(s => s.Id == p.ServicoId && s.EmissorId == p.EmissorId)
             ?? throw new InvalidOperationException("Serviço não pertence ao emissor selecionado.");
-        var tomador = await ctx.Tomadores.AsNoTracking().Where(t => t.Id == p.TomadorId)
-                          .Select(t => new { t.Nome, t.Documento }).FirstOrDefaultAsync()
+        var tomador = await ctx.Tomadores.AsNoTracking().FirstOrDefaultAsync(t => t.Id == p.TomadorId)
                       ?? throw new InvalidOperationException("Tomador não encontrado.");
+        if (p.IssRetido && DpsXmlBuilder.FaltasEnderecoRetencao(tomador) is { } faltas)
+            throw new InvalidOperationException(faltas);
         var aliquota = await ctx.AliquotasMensais.AsNoTracking().FirstAsync(a =>
             a.EmissorId == p.EmissorId && a.Ano == p.Competencia.Year && a.Mes == p.Competencia.Month);
 
@@ -364,18 +365,6 @@ public class NotaFiscalService(
         }
         await WebhooksNfse.EnfileirarAsync(ctx, nota, CancellationToken.None);
         await ctx.SaveChangesAsync(CancellationToken.None);
-
-        // DANFSe é complementar: falha aqui não desfaz a autorização (dá para baixar depois).
-        try
-        {
-            var (pdf, _) = await sefin.BaixarDanfseAsync(chave, nota.Ambiente, cert, ct);
-            if (pdf is not null)
-            {
-                nota.DanfsePdf = pdf;
-                await ctx.SaveChangesAsync(CancellationToken.None);
-            }
-        }
-        catch (Exception) when (!ct.IsCancellationRequested) { }
     }
 
     private static void Rejeitar(NotaFiscalServico nota, string? codigo, string? mensagem)
@@ -473,21 +462,35 @@ public class NotaFiscalService(
 
     // ── DANFSe e XML ──────────────────────────────────────────────────
 
-    /// <summary>Devolve o PDF guardado ou baixa do ADN (e guarda).</summary>
+    /// <summary>
+    /// Gera o DANFSe a partir do XML autorizado (NT 008: a API de DANFSe do ADN foi suspensa em 03/08/2026).
+    /// Não guarda o PDF: a marca d'água depende da situação atual (cancelada/substituída).
+    /// </summary>
     public async Task<byte[]> ObterDanfseAsync(int notaId, CancellationToken ct = default)
     {
         await using var ctx = await contextFactory.CreateDbContextAsync(ct);
-        var nota = await ctx.NotasFiscaisServico.FirstOrDefaultAsync(n => n.Id == notaId, ct)
-            ?? throw new InvalidOperationException("Nota não encontrada.");
-        if (nota.DanfsePdf is { Length: > 0 }) return nota.DanfsePdf;
-        if (nota.ChaveAcesso is null) throw new InvalidOperationException("A nota ainda não foi autorizada.");
+        var nota = await ctx.NotasFiscaisServico.AsNoTracking().Where(n => n.Id == notaId)
+                       .Select(n => new { n.XmlNfse, n.Status }).FirstOrDefaultAsync(ct)
+                   ?? throw new InvalidOperationException("Nota não encontrada.");
+        if (nota.XmlNfse is null) throw new InvalidOperationException("A nota ainda não foi autorizada.");
 
-        using var cert = await emissores.AbrirCertificadoAsync(nota.EmissorId, ct);
-        var (pdf, msg) = await sefin.BaixarDanfseAsync(nota.ChaveAcesso, nota.Ambiente, cert, ct);
-        if (pdf is null) throw new InvalidOperationException($"Não foi possível baixar o DANFSe: {msg}");
-        nota.DanfsePdf = pdf;
-        await ctx.SaveChangesAsync(ct);
-        return pdf;
+        var municipios = await NomesMunicipiosAsync(ctx, ct);
+        return GeradorDanfse.Gerar(nota.XmlNfse, nota.Status, c => municipios.GetValueOrDefault(c));
+    }
+
+    /// <summary>Nomes de municípios já conhecidos no cadastro (o XML da NFS-e só traz o código IBGE do tomador).</summary>
+    public static async Task<Dictionary<string, string>> NomesMunicipiosAsync(AppDbContext ctx, CancellationToken ct = default)
+    {
+        var lista = await ctx.Tomadores.AsNoTracking()
+            .Where(t => t.CodigoMunicipioIbge != null && t.Municipio != null)
+            .Select(t => new { t.CodigoMunicipioIbge, t.Municipio })
+            .Concat(ctx.EmissoresNfse.AsNoTracking()
+                .Where(e => e.Municipio != null)
+                .Select(e => new { CodigoMunicipioIbge = (string?)e.CodigoMunicipioIbge, e.Municipio }))
+            .ToListAsync(ct);
+        var mapa = new Dictionary<string, string>();
+        foreach (var m in lista) mapa.TryAdd(m.CodigoMunicipioIbge!, m.Municipio!);
+        return mapa;
     }
 
     public async Task<(string? XmlDps, string? XmlNfse)> ObterXmlsAsync(int notaId)

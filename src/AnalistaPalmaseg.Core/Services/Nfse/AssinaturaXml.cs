@@ -74,21 +74,25 @@ public static class AssinaturaXml
 }
 
 /// <summary>
-/// Validação pelos XSD oficiais da NFS-e Nacional. Os arquivos ficam na pasta configurada em
-/// <c>Nfse:PastaSchemas</c> (ex.: DPS_v1.00.xsd, pedRegEvento_v1.00.xsd e os includes).
-/// Sem a pasta, a validação é pulada e a Sefin valida na transmissão.
+/// Validação pelos XSD oficiais da NFS-e Nacional. Uma subpasta por versão do leiaute
+/// (ex.: Schemas/Nfse/1.02/DPS_v1.02.xsd e os includes); o esquema é escolhido pelo atributo
+/// <c>versao</c> do XML. A pasta padrão é a que acompanha o aplicativo; <c>Nfse:PastaSchemas</c>
+/// substitui. Sem esquema para a raiz e versão, a validação é pulada e a Sefin valida na transmissão.
 /// </summary>
 public class ValidadorSchemaNfse(NfseOptions options)
 {
     private readonly Dictionary<string, XmlSchemaSet?> _cache = [];
     private readonly Lock _lock = new();
 
-    public bool Disponivel => CarregarSchemas("DPS") is not null;
+    private string Pasta => string.IsNullOrWhiteSpace(options.PastaSchemas)
+        ? Path.Combine(AppContext.BaseDirectory, "Schemas", "Nfse")
+        : options.PastaSchemas;
 
-    /// <returns>Lista de erros; vazia quando válido ou quando não há schema disponível para a raiz do XML.</returns>
+    /// <returns>Lista de erros; vazia quando válido ou quando não há schema disponível para a raiz e versão do XML.</returns>
     public IReadOnlyList<string> Validar(XmlDocument doc)
     {
-        var schemas = CarregarSchemas(doc.DocumentElement?.LocalName ?? string.Empty);
+        var raiz = doc.DocumentElement;
+        var schemas = raiz is null ? null : CarregarSchemas(raiz.LocalName, raiz.GetAttribute("versao"));
         if (schemas is null) return [];
 
         var erros = new List<string>();
@@ -102,24 +106,27 @@ public class ValidadorSchemaNfse(NfseOptions options)
         return erros;
     }
 
-    /// <summary>Um conjunto por raiz (DPS_v*.xsd, pedRegEvento_v*.xsd); os tipos entram por xs:include.</summary>
-    private XmlSchemaSet? CarregarSchemas(string raiz)
+    /// <summary>Um conjunto por raiz e versão (DPS_v1.02.xsd, pedRegEvento_v1.02.xsd); os tipos entram por xs:include.</summary>
+    private XmlSchemaSet? CarregarSchemas(string raiz, string versao)
     {
-        var pasta = options.PastaSchemas;
-        if (raiz.Length == 0 || string.IsNullOrWhiteSpace(pasta) || !Directory.Exists(pasta)) return null;
+        var pasta = Pasta;
+        if (raiz.Length == 0 || versao.Length == 0 || !Directory.Exists(pasta)) return null;
 
         lock (_lock)
         {
-            if (_cache.TryGetValue(raiz, out var pronto)) return pronto;
-            var arquivo = Directory.GetFiles(pasta, $"{raiz}_v*.xsd").OrderDescending().FirstOrDefault();
+            var chave = $"{raiz}_v{versao}";
+            if (_cache.TryGetValue(chave, out var pronto)) return pronto;
+            var arquivo = Directory.GetFiles(pasta, $"{chave}.xsd", SearchOption.AllDirectories).FirstOrDefault();
             XmlSchemaSet? set = null;
             if (arquivo is not null)
             {
                 set = new XmlSchemaSet { XmlResolver = new XmlUrlResolver() };
-                set.Add(DpsXmlBuilder.Namespace, arquivo);
+                using var leitor = XmlReader.Create(arquivo, new XmlReaderSettings
+                    { DtdProcessing = DtdProcessing.Parse, XmlResolver = new XmlUrlResolver() });
+                set.Add(DpsXmlBuilder.Namespace, leitor);
                 set.Compile();
             }
-            _cache[raiz] = set;
+            _cache[chave] = set;
             return set;
         }
     }

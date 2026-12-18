@@ -42,7 +42,9 @@ public class DpsTests
         var doc = DpsXmlBuilder.MontarDps(NotaExemplo(), "Gestor-1.0", Emissao);
         var inf = (XmlElement)doc.DocumentElement!.FirstChild!;
         var ordem = inf.ChildNodes.OfType<XmlElement>().Select(e => e.LocalName).ToArray();
-        Assert.Equal(["tpAmb", "dhEmi", "verAplic", "serie", "nDPS", "dCompet", "tpEmit", "cLocEmi", "prest", "toma", "serv", "valores"], ordem);
+        Assert.Equal(["tpAmb", "dhEmi", "verAplic", "serie", "nDPS", "dCompet", "tpEmit", "finNFSe", "cLocEmi", "prest", "toma",
+            "indDest", "serv", "valores"], ordem);
+        Assert.Equal("1.02", doc.DocumentElement!.GetAttribute("versao"));
         Assert.Equal("2026-12-18T10:00:00-03:00", inf["dhEmi"]!.InnerText);
         Assert.Equal("215.96", inf["valores"]!["vServPrest"]!["vServ"]!.InnerText);
         Assert.Equal("1.00", inf["valores"]!["trib"]!["totTrib"]!["pTotTribSN"]!.InnerText);
@@ -97,9 +99,72 @@ public class DpsTests
         var doc = DpsXmlBuilder.MontarPedidoCancelamento(chave, AmbienteNfse.Homologacao, CertificadoTeste.CnpjTeste,
             1, "1", "Erro no valor da comissão informada", "Gestor-1.0", Emissao);
         var inf = (XmlElement)doc.DocumentElement!.FirstChild!;
-        Assert.Equal($"PRE{chave}101101001", inf.GetAttribute("Id"));
+        Assert.Equal($"PRE{chave}101101", inf.GetAttribute("Id"));
+        Assert.Equal($"PRE{chave}101101001",
+            DpsXmlBuilder.MontarIdEvento(chave, TipoEventoNfse.Cancelamento, 1, AmbienteNfse.Producao));
         Assert.Throws<InvalidOperationException>(() => DpsXmlBuilder.MontarPedidoCancelamento(chave,
             AmbienteNfse.Homologacao, CertificadoTeste.CnpjTeste, 1, "1", "curto", "Gestor-1.0", Emissao));
+    }
+
+    [Fact]
+    public void Iss_retido_sem_endereco_do_tomador_e_barrado_antes_de_enviar()
+    {
+        var nota = NotaExemplo(issRetido: true);
+        nota.Tomador!.Logradouro = null;
+        nota.Tomador.Bairro = " ";
+        var ex = Assert.Throws<InvalidOperationException>(() => DpsXmlBuilder.MontarDps(nota, "Gestor-1.0", Emissao));
+        Assert.Contains("E0237", ex.Message);
+        Assert.Contains("logradouro, bairro", ex.Message);
+
+        var semRetencao = NotaExemplo(issRetido: false);
+        semRetencao.Tomador!.Logradouro = null;
+        DpsXmlBuilder.MontarDps(semRetencao, "Gestor-1.0", Emissao); // sem retenção o endereço é opcional
+    }
+
+    [Fact]
+    public void Producao_segue_no_leiaute_1_01_sem_campos_novos()
+    {
+        var nota = NotaExemplo();
+        nota.Ambiente = AmbienteNfse.Producao;
+        var doc = DpsXmlBuilder.MontarDps(nota, "Gestor-1.0", Emissao);
+        Assert.Equal("1.01", doc.DocumentElement!.GetAttribute("versao"));
+        Assert.Empty(doc.GetElementsByTagName("finNFSe"));
+        Assert.Empty(doc.GetElementsByTagName("indDest"));
+    }
+
+    [Theory]
+    [InlineData(false, TipoPessoa.Fisica)]
+    [InlineData(true, TipoPessoa.Fisica)]
+    [InlineData(false, TipoPessoa.Juridica)]
+    public void Dps_de_homologacao_assinada_passa_no_xsd_oficial(bool issRetido, TipoPessoa tipo)
+    {
+        var nota = NotaExemplo(issRetido);
+        nota.Servico!.CodigoTributacaoNacional = "100102";
+        nota.Servico.CodigoNbs = "109061100";
+        if (tipo == TipoPessoa.Juridica)
+        {
+            nota.Tomador!.TipoPessoa = TipoPessoa.Juridica;
+            nota.Tomador.Documento = "61198164000160";
+            nota.Tomador.Complemento = "Rua Guaianases, 1238";
+        }
+        using var cert = CertificadoDigital.Carregar(CertificadoTeste.GerarPfx(), CertificadoTeste.Senha, somenteLeitura: true);
+        var doc = DpsXmlBuilder.MontarDps(nota, "Gestor-1.0", Emissao);
+        AssinaturaXml.Assinar(doc, cert);
+
+        var erros = new ValidadorSchemaNfse(new NfseOptions()).Validar(doc);
+        Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "Schemas", "Nfse", "1.02", "DPS_v1.02.xsd")));
+        Assert.True(erros.Count == 0, string.Join(Environment.NewLine, erros));
+    }
+
+    [Fact]
+    public void Pedido_de_cancelamento_de_homologacao_passa_no_xsd_oficial()
+    {
+        using var cert = CertificadoDigital.Carregar(CertificadoTeste.GerarPfx(), CertificadoTeste.Senha, somenteLeitura: true);
+        var doc = DpsXmlBuilder.MontarPedidoCancelamento(new string('3', 50), AmbienteNfse.Homologacao, CertificadoTeste.CnpjTeste,
+            1, "1", "Erro no valor da comissão informada", "Gestor-1.0", Emissao);
+        AssinaturaXml.Assinar(doc, cert);
+        var erros = new ValidadorSchemaNfse(new NfseOptions()).Validar(doc);
+        Assert.True(erros.Count == 0, string.Join(Environment.NewLine, erros));
     }
 
     [Fact]

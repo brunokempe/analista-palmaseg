@@ -61,8 +61,8 @@ public partial class NotasNfseViewModel(
     // Detalhe
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TemDetalhe), nameof(PodeCancelar), nameof(PodeSubstituir), nameof(PodeCorrigir),
-        nameof(TemDocumentos), nameof(StatusDetalhe), nameof(MensagemDetalhe), nameof(DicaDetalhe), nameof(Substituicao),
-        nameof(PodeMarcarRecebida), nameof(PodeDesfazerRecebimento), nameof(RecebimentoTexto), nameof(MostraRecebimento))]
+        nameof(TemDocumentos), nameof(StatusDetalhe), nameof(MensagemDetalhe), nameof(DicaDetalhe), nameof(CausaDetalhe), nameof(CasosDetalhe),
+        nameof(Substituicao), nameof(PodeMarcarRecebida), nameof(PodeDesfazerRecebimento), nameof(RecebimentoTexto), nameof(MostraRecebimento))]
     private NotaFiscalServico? _detalhe;
 
     [ObservableProperty] private NotaItemVm? _notaSelecionada;
@@ -92,6 +92,17 @@ public partial class NotasNfseViewModel(
         : null;
     public string? MensagemDetalhe => Explicacao?.Mensagem ?? Detalhe?.Alertas;
     public string? DicaDetalhe => Explicacao?.Dica;
+    public string? CausaDetalhe => Explicacao?.Conhecida is { } k ? "Causa: " + k.Causa : null;
+
+    /// <summary>Casos anteriores da mesma rejeição na base de conhecimento (mais recentes primeiro).</summary>
+    public string? CasosDetalhe => Explicacao?.Conhecida is { Casos.Count: > 0 } k
+        ? "Já aconteceu:" + string.Concat(k.Casos.OrderByDescending(c => c.Data).Take(3).Select(c =>
+            $"\n• {DataCaso(c.Data)}{(c.Ambiente is null ? "" : $" ({c.Ambiente})")}: {c.Contexto} → {c.Solucao}"))
+        : null;
+
+    private static string DataCaso(string d) =>
+        DateTime.TryParse(d, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var x)
+            ? x.ToString("dd/MM/yyyy") : d;
 
     public string? Substituicao => Detalhe?.NotaSubstituidaId is { } id
         ? $"Substitui a nota #{id} (motivo {Detalhe.CodigoMotivoSubstituicao}{(string.IsNullOrEmpty(Detalhe.MotivoSubstituicao) ? "" : ": " + Detalhe.MotivoSubstituicao)})"

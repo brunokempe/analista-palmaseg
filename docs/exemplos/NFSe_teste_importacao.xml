@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- XML DE TESTE (homologação, sem validade jurídica) para o botão IMPORTAR XML da tela Emitir nota.
+     Não foi emitido na Sefin: chave, número e assinatura são fictícios. -->
+<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02">
+  <infNFSe Id="NFS35491022252356367000146000000000000226120000000002">
+    <xLocEmi>São João da Boa Vista</xLocEmi>
+    <xLocPrestacao>São João da Boa Vista</xLocPrestacao>
+    <nNFSe>2</nNFSe>
+    <cLocIncid>3549102</cLocIncid>
+    <xLocIncid>São João da Boa Vista</xLocIncid>
+    <xTribNac>Agenciamento, corretagem ou intermediação de seguros.</xTribNac>
+    <xNBS>Serviços de agenciamento e corretagem de seguros, resseguros e previdência complementar, exceto de seguros saúde</xNBS>
+    <verAplic>SefinNacional_1.8.0</verAplic>
+    <ambGer>2</ambGer>
+    <tpEmis>1</tpEmis>
+    <procEmi>1</procEmi>
+    <cStat>100</cStat>
+    <dhProc>2026-12-18T19:00:00-03:00</dhProc>
+    <nDFSe>1085</nDFSe>
+    <emit>
+      <CNPJ>52356367000146</CNPJ>
+      <xNome>PALMA &amp; PALMA CORRETORA DE SEGUROS LTDA</xNome>
+      <enderNac>
+        <xLgr>RUA FLORIANO PEIXOTO</xLgr>
+        <nro>11</nro>
+        <xBairro>CENTRO</xBairro>
+        <cMun>3549102</cMun>
+        <UF>SP</UF>
+        <CEP>13870060</CEP>
+      </enderNac>
+    </emit>
+    <valores>
+      <vBC>1250.37</vBC>
+      <pAliqAplic>5.00</pAliqAplic>
+      <vISSQN>62.52</vISSQN>
+      <vTotalRet>62.52</vTotalRet>
+      <vLiq>1187.85</vLiq>
+    </valores>
+    <DPS versao="1.02">
+      <infDPS Id="DPS354910225235636700014600001000000000000002">
+        <tpAmb>2</tpAmb>
+        <dhEmi>2026-12-18T18:59:00-03:00</dhEmi>
+        <verAplic>Gestor-NFSe-1.0</verAplic>
+        <serie>1</serie>
+        <nDPS>2</nDPS>
+        <dCompet>2026-12-18</dCompet>
+        <tpEmit>1</tpEmit>
+        <finNFSe>0</finNFSe>
+        <cLocEmi>3549102</cLocEmi>
+        <prest>
+          <CNPJ>52356367000146</CNPJ>
+          <regTrib>
+            <opSimpNac>3</opSimpNac>
+            <regApTribSN>1</regApTribSN>
+            <regEspTrib>0</regEspTrib>
+          </regTrib>
+        </prest>
+        <toma>
+          <CNPJ>33164021000100</CNPJ>
+          <xNome>TOKIO MARINE SEGURADORA S.A.</xNome>
+          <end>
+            <endNac>
+              <cMun>3550308</cMun>
+              <CEP>04004902</CEP>
+            </endNac>
+            <xLgr>Rua Sampaio Viana</xLgr>
+            <nro>44</nro>
+            <xBairro>Paraíso</xBairro>
+          </end>
+        </toma>
+        <indDest>0</indDest>
+        <serv>
+          <locPrest>
+            <cLocPrestacao>3549102</cLocPrestacao>
+          </locPrest>
+          <cServ>
+            <cTribNac>100102</cTribNac>
+            <cNBS>109061100</cNBS>
+            <xDescServ>Comissão de corretagem de seguros - Tokio Marine - extrato de comissões de novembro/2026 (apólices auto e residencial).</xDescServ>
+          </cServ>
+        </serv>
+        <valores>
+          <vServPrest>
+            <vServ>1250.37</vServ>
+          </vServPrest>
+          <trib>
+            <tribMun>
+              <tribISSQN>1</tribISSQN>
+              <tpRetISSQN>2</tpRetISSQN>
+              <pAliq>5.00</pAliq>
+            </tribMun>
+            <totTrib>
+              <pTotTribSN>10.00</pTotTribSN>
+            </totTrib>
+          </trib>
+        </valores>
+      </infDPS>
+    </DPS>
+  </infNFSe>
+</NFSe>

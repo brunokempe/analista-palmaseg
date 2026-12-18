@@ -11,7 +11,7 @@ public enum ModoEmissaoExtrato
     UmaPorSegurado = 2,
 }
 
-/// <summary>Extrato de comissão (PDF) lido pela IA, à espera de revisão e emissão.</summary>
+/// <summary>Extrato de comissão (PDF) lido pelo leitor local, à espera de revisão e emissão.</summary>
 public class ImportacaoExtrato
 {
     public int Id { get; set; }
@@ -45,6 +45,7 @@ public class ImportacaoExtrato
     public StatusImportacaoExtrato Status { get; set; } = StatusImportacaoExtrato.EmRevisao;
 
     // Leitura
+    /// <summary>Quem leu o PDF ("Leitor local de PDF"; importações antigas guardam o modelo de IA usado).</summary>
     public string? ModeloIa { get; set; }
     public int TokensEntrada { get; set; }
     public int TokensSaida { get; set; }

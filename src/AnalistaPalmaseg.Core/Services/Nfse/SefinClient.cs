@@ -73,9 +73,13 @@ public class SefinClient
         ? "https://adn.nfse.gov.br/"
         : "https://adn.producaorestrita.nfse.gov.br/");
 
-    /// <summary>Link de consulta pública da NFS-e (portal nacional).</summary>
-    public static string UrlConsultaPublica(string chaveAcesso) =>
-        $"https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave={chaveAcesso}";
+    /// <summary>
+    /// Link de consulta pública da NFS-e no portal nacional. Notas de homologação só existem no portal
+    /// da produção restrita; o de produção responde "NFS-e inexistente" para elas.
+    /// </summary>
+    public static string UrlConsultaPublica(string chaveAcesso, AmbienteNfse ambiente) =>
+        (ambiente == AmbienteNfse.Producao ? "https://www.nfse.gov.br" : "https://www.producaorestrita.nfse.gov.br")
+        + $"/ConsultaPublica/?tpc=1&chave={chaveAcesso}";
 
     // ── Emissão ───────────────────────────────────────────────────────
 
@@ -248,29 +252,6 @@ public class SefinClient
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
             return new RespostaEvento(ResultadoSefin.Transitorio, Mensagem: ex.Message);
-        }
-    }
-
-    // ── DANFSe ────────────────────────────────────────────────────────
-
-    /// <summary>Baixa o DANFSe oficial (PDF com QR Code) gerado pelo Ambiente de Dados Nacional.</summary>
-    public async Task<(byte[]? Pdf, string? Mensagem)> BaixarDanfseAsync(string chaveAcesso, AmbienteNfse ambiente,
-        X509Certificate2 certificado, CancellationToken ct = default)
-    {
-        using var http = CriarHttp(certificado, UrlAdn(ambiente));
-        try
-        {
-            using var resp = await http.GetAsync($"danfse/{chaveAcesso}", ct);
-            if (!resp.IsSuccessStatusCode)
-                return (null, $"HTTP {(int)resp.StatusCode}: {Resumir(await resp.Content.ReadAsStringAsync(ct))}");
-            var bytes = await resp.Content.ReadAsByteArrayAsync(ct);
-            return bytes.Length > 4 && bytes[0] == '%' && bytes[1] == 'P' && bytes[2] == 'D' && bytes[3] == 'F'
-                ? (bytes, null)
-                : (null, "O ADN não devolveu um PDF.");
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
-        {
-            return (null, ex.Message);
         }
     }
 

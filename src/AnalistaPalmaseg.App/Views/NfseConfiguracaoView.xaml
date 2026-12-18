@@ -87,8 +87,9 @@
                                              materialDesign:HintAssist.Hint="CNPJ" Style="{StaticResource Campo}"/>
                                     <TextBox Text="{Binding Edit.RazaoSocial}" materialDesign:HintAssist.Hint="Razão social"
                                              Style="{StaticResource Campo}"/>
-                                    <TextBox Text="{Binding Edit.InscricaoMunicipal}" materialDesign:HintAssist.Hint="Inscrição municipal"
-                                             Style="{StaticResource Campo}"/>
+                                    <TextBox Text="{Binding Edit.InscricaoMunicipal}" materialDesign:HintAssist.Hint="Inscrição municipal (opcional)"
+                                             materialDesign:HintAssist.HelperText="Deixe vazio se a Sefin rejeitar com E0120 (município sem dados no CNC)"
+                                             Style="{StaticResource Campo}" Margin="0,0,0,24"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -287,51 +288,101 @@
                             <ColumnDefinition Width="420"/>
                         </Grid.ColumnDefinitions>
                         <materialDesign:Card Grid.Column="0" Margin="0,0,12,0" UniformCornerRadius="8">
-                            <DataGrid ItemsSource="{Binding Servicos}" SelectedItem="{Binding ServicoSelecionado}"
-                                      Style="{StaticResource Grade}">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Serviço" Binding="{Binding Nome}" Width="*"/>
-                                    <DataGridTextColumn Header="Cód. nacional" Binding="{Binding CodigoTributacaoNacional}" Width="110"/>
-                                    <DataGridCheckBoxColumn Header="ISS retido" Binding="{Binding IssRetidoPadrao}" Width="80"/>
-                                    <DataGridCheckBoxColumn Header="Ativo" Binding="{Binding Ativo}" Width="60"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </materialDesign:Card>
-                        <materialDesign:Card Grid.Column="1" Padding="20" UniformCornerRadius="8">
-                            <StackPanel>
-                                <TextBlock Text="Serviço" Style="{StaticResource Titulo}"/>
-                                <TextBox Text="{Binding EditServico.Nome}" materialDesign:HintAssist.Hint="Nome (ex.: Corretagem de seguros)"
-                                         Style="{StaticResource Campo}"/>
-                                <TextBox Text="{Binding EditServico.CodigoTributacaoNacional}"
-                                         materialDesign:HintAssist.Hint="Código de tributação nacional (6 dígitos)" Style="{StaticResource Campo}"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="12"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding EditServico.CodigoTributacaoMunicipal}"
-                                             materialDesign:HintAssist.Hint="Cód. municipal (opcional)" Style="{StaticResource Campo}"/>
-                                    <TextBox Grid.Column="2" Text="{Binding EditServico.CodigoNbs}"
-                                             materialDesign:HintAssist.Hint="NBS (opcional)" Style="{StaticResource Campo}"/>
-                                </Grid>
-                                <TextBox Text="{Binding EditServico.DescricaoPadrao}" materialDesign:HintAssist.Hint="Descrição padrão"
-                                         Style="{StaticResource Campo}" AcceptsReturn="True" TextWrapping="Wrap" Height="90"
-                                         VerticalContentAlignment="Top"/>
-                                <CheckBox Content="ISS retido pelo tomador (padrão)" IsChecked="{Binding EditServico.IssRetidoPadrao}"
-                                          FontSize="13" Margin="0,0,0,8"/>
-                                <CheckBox Content="Ativo" IsChecked="{Binding EditServico.Ativo}" FontSize="13" Margin="0,0,0,16"/>
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="SALVAR" Command="{Binding SalvarServicoCommand}"
-                                            Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White"
-                                            Background="{StaticResource PrimaryBrush}" Margin="0,0,8,0"/>
-                                    <Button Content="NOVO" Command="{Binding NovoServicoCommand}"
-                                            Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"/>
-                                    <Button Content="EXCLUIR" Command="{Binding ExcluirServicoCommand}"
-                                            Style="{StaticResource MaterialDesignOutlinedButton}"
-                                            Foreground="#EF4444" BorderBrush="#EF4444"/>
+                            <Grid>
+                                <DataGrid ItemsSource="{Binding Servicos}" SelectedItem="{Binding ServicoSelecionado}"
+                                          Style="{StaticResource Grade}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Serviço" Binding="{Binding Nome}" Width="*" MinWidth="140"/>
+                                        <DataGridTextColumn Header="Cód. nacional" Binding="{Binding CodigoTributacaoNacional}" Width="Auto" MinWidth="120"/>
+                                        <DataGridTextColumn Header="NBS" Binding="{Binding CodigoNbs}" Width="Auto" MinWidth="100"/>
+                                        <DataGridCheckBoxColumn Header="ISS retido" Binding="{Binding IssRetidoPadrao}" Width="Auto" MinWidth="95"/>
+                                        <DataGridCheckBoxColumn Header="Ativo" Binding="{Binding Ativo}" Width="Auto" MinWidth="70"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <!-- Estado vazio -->
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Servicos.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <materialDesign:PackIcon Kind="FileDocumentOutline" Width="36" Height="36" HorizontalAlignment="Center"
+                                                             Foreground="{StaticResource TextSecondaryBrush}"/>
+                                    <TextBlock Text="Nenhum serviço cadastrado para este emissor." FontSize="13" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" TextAlignment="Center" Margin="0,8,0,4"/>
+                                    <TextBlock Text="Preencha o formulário ao lado ou use o modelo de corretagem de seguros e clique em SALVAR."
+                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                               Foreground="{StaticResource TextSecondaryBrush}"/>
                                 </StackPanel>
-                            </StackPanel>
+                            </Grid>
+                        </materialDesign:Card>
+                        <materialDesign:Card Grid.Column="1" UniformCornerRadius="8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="20,20,20,8">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,12">
+                                            <TextBlock Text="Serviço" Style="{StaticResource Titulo}" Margin="0" VerticalAlignment="Center"/>
+                                            <Button Command="{Binding PreencherCorretagemSegurosCommand}" HorizontalAlignment="Right"
+                                                    Style="{StaticResource MaterialDesignFlatButton}" Padding="8,0" Height="28"
+                                                    ToolTip="Preenche código nacional 100102 (LC 116, item 10.01), NBS 109061100 e uma descrição padrão">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <materialDesign:PackIcon Kind="AutoFix" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                    <TextBlock Text="MODELO CORRETAGEM" FontSize="12" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+                                        <TextBox Text="{Binding EditServico.Nome}" materialDesign:HintAssist.Hint="Nome (ex.: Corretagem de seguros)"
+                                                 Style="{StaticResource Campo}"/>
+                                        <TextBox Text="{Binding EditServico.CodigoTributacaoNacional}" MaxLength="8"
+                                                 materialDesign:HintAssist.Hint="Código de tributação nacional (6 dígitos)"
+                                                 materialDesign:HintAssist.HelperText="Corretagem de seguros: 100102 (LC 116, item 10.01)"
+                                                 Style="{StaticResource Campo}" Margin="0,0,0,24"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="12"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" Text="{Binding EditServico.CodigoTributacaoMunicipal}" MaxLength="3"
+                                                     materialDesign:HintAssist.Hint="Cód. municipal (opcional)"
+                                                     materialDesign:HintAssist.HelperText="Só se a prefeitura exigir"
+                                                     Style="{StaticResource Campo}" Margin="0,0,0,24"/>
+                                            <TextBox Grid.Column="2" Text="{Binding EditServico.CodigoNbs}" MaxLength="12"
+                                                     materialDesign:HintAssist.Hint="NBS (opcional)"
+                                                     materialDesign:HintAssist.HelperText="9 dígitos, ex.: 109061100"
+                                                     Style="{StaticResource Campo}" Margin="0,0,0,24"/>
+                                        </Grid>
+                                        <TextBox Text="{Binding EditServico.DescricaoPadrao}" materialDesign:HintAssist.Hint="Descrição padrão"
+                                                 Style="{StaticResource Campo}" AcceptsReturn="True" TextWrapping="Wrap" Height="110"
+                                                 VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+                                        <CheckBox Content="ISS retido pelo tomador (padrão)" IsChecked="{Binding EditServico.IssRetidoPadrao}"
+                                                  FontSize="13" Margin="0,0,0,8"/>
+                                        <CheckBox Content="Ativo" IsChecked="{Binding EditServico.Ativo}" FontSize="13" Margin="0,0,0,4"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                                <!-- Botões fixos no rodapé do card -->
+                                <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="#E5E7EB" Padding="20,12">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="SALVAR" Command="{Binding SalvarServicoCommand}"
+                                                Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White"
+                                                Background="{StaticResource PrimaryBrush}" Margin="0,0,8,0"/>
+                                        <Button Content="NOVO" Command="{Binding NovoServicoCommand}"
+                                                Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"/>
+                                        <Button Content="EXCLUIR" Command="{Binding ExcluirServicoCommand}"
+                                                Style="{StaticResource MaterialDesignOutlinedButton}"
+                                                Foreground="#EF4444" BorderBrush="#EF4444"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </materialDesign:Card>
                     </Grid>
                 </Grid>

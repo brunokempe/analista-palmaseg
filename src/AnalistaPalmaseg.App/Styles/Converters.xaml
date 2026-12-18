@@ -7,6 +7,7 @@
     <conv:CurrencyFormatConverter x:Key="CurrencyFormatConverter" />
     <conv:BoolToChevronAngleConverter x:Key="BoolToChevronAngleConverter" />
     <conv:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+    <conv:NullToCollapsedConverter x:Key="NullToCollapsedConverter" />
     <conv:ApoliceStatusColorConverter x:Key="ApoliceStatusColorConverter" />
     <conv:AtingimentoColorConverter x:Key="AtingimentoColorConverter" />
     <conv:BoolToSimNaoConverter x:Key="BoolToSimNaoConverter" />

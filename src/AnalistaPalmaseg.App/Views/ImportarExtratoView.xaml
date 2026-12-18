@@ -84,7 +84,7 @@
                     <TextBlock Text="IMPORTAR PDF" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
-            <TextBlock Text="O PDF é lido por IA (OpenRouter). Confira as linhas com o extrato antes de emitir."
+            <TextBlock Text="O PDF é lido no próprio computador, sem IA. Confira as linhas com o extrato antes de emitir."
                        VerticalAlignment="Center" Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
         </WrapPanel>
 

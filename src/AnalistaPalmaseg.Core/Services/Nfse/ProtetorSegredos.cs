@@ -20,24 +20,6 @@ public class NfseOptions
 
     /// <summary>Liga o processamento da fila nesta estação.</summary>
     public bool ProcessarFila { get; set; } = true;
-
-    /// <summary>
-    /// Chave da API do OpenRouter (IA da leitura de extratos e do assistente de notas).
-    /// Vazia: usa a variável de ambiente OPENROUTER_API_KEY desta estação.
-    /// </summary>
-    public string? ChaveApiOpenRouter { get; set; }
-
-    /// <summary>Endereço da API do OpenRouter (compatível com o formato de chat da OpenAI).</summary>
-    public string UrlOpenRouter { get; set; } = "https://openrouter.ai/api/v1/";
-
-    /// <summary>
-    /// Modelo da leitura de extratos. Os gratuitos terminam em ":free" e têm limite de uso
-    /// (20 por minuto; 50 por dia sem créditos comprados).
-    /// </summary>
-    public string ModeloExtrato { get; set; } = "z-ai/glm-5.3:free";
-
-    /// <summary>Modelo do assistente de NFS-e (precisa aceitar ferramentas / tool calling).</summary>
-    public string ModeloAssistente { get; set; } = "z-ai/glm-5.3:free";
 }
 
 /// <summary>Cifra segredos (certificado, senha) com AES-256-GCM e a chave mestra da configuração.</summary>

@@ -32,7 +32,7 @@ public record ResumoImportacaoExtrato(
 public record ResultadoEmissaoLote(int NotasEnfileiradas, IReadOnlyList<string> Problemas);
 
 /// <summary>
-/// Importação de extrato de comissão: lê o PDF (IA), confere totais, bloqueia duplicados,
+/// Importação de extrato de comissão: lê o PDF (leitor local), confere totais, bloqueia duplicados,
 /// liga cada linha a apólice/seguro do gestor e emite as notas em lote.
 /// </summary>
 public class ImportacaoExtratoService(
