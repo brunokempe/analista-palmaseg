@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AnalistaPalmaseg.Core.Data;
 using AnalistaPalmaseg.Core.Models;
 using AnalistaPalmaseg.Core.Services.Nfse;
@@ -878,10 +879,16 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
         Assert.Equal(4, roteiro.Recebidos.Count);
 
         // O histórico reenviado tem a pergunta, cada resposta do modelo como veio e os resultados das ferramentas.
-        var ultimo = JsonSerializer.Serialize(roteiro.Recebidos[^1].Messages);
-        Assert.Contains("sig-t3", ultimo);
-        Assert.Contains("FULANO DE TESTE", ultimo);
-        Assert.Contains("emitida", ultimo);
+        var mensagens = roteiro.Recebidos[^1]["messages"]!.AsArray();
+        Assert.Equal("system", mensagens[0]!["role"]!.GetValue<string>());
+        Assert.Equal(8, mensagens.Count);   // system, user, 3 × (assistant + tool)
+        Assert.Equal("pensando em t3", mensagens[^2]!["reasoning"]!.GetValue<string>());
+        var resultado = mensagens[^1]!;
+        Assert.Equal("tool", resultado["role"]!.GetValue<string>());
+        Assert.Equal("t3", resultado["tool_call_id"]!.GetValue<string>());
+        Assert.Contains("\"emitida\":false", resultado["content"]!.GetValue<string>());
+        Assert.Contains("FULANO DE TESTE", mensagens[5]!["content"]!.GetValue<string>());
+        Assert.Equal(5, roteiro.Recebidos[0]["tools"]!.AsArray().Count);
 
         // Nada foi emitido até o clique.
         await using (var ctx = _factory.CreateDbContext())
@@ -902,7 +909,7 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
         var conversa2 = new AssistenteNfseService(roteiro2, ferramentas, notas, new NfseOptions()).NovaConversa(soVer, "consulta");
         var r2 = await conversa2.EnviarAsync("emite 10 reais pro fulano");
         Assert.Empty(r2.NovosRascunhos);
-        Assert.Contains("\"is_error\":true", JsonSerializer.Serialize(roteiro2.Recebidos[^1].Messages));
+        Assert.StartsWith("Erro: Você não tem permissão para emitir", roteiro2.Recebidos[^1]["messages"]!.AsArray()[^1]!["content"]!.GetValue<string>());
         await Assert.ThrowsAsync<InvalidOperationException>(() => servico.EmitirRascunhoAsync(conversa2, rascunho));
 
         // Falha no meio (roteiro acaba): o histórico volta ao ponto de antes da pergunta.

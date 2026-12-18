@@ -22,7 +22,7 @@ public class ExtratoLeituraTests
                 "ramo":null,"premio":null,"percentual_comissao":null,"valor_comissao":null}
              ]}
             """;
-        var e = ExtratorExtratoClaude.Interpretar(json);
+        var e = ExtratorExtratoOpenRouter.Interpretar(json);
 
         Assert.Equal("61198164000160", e.CnpjSeguradora);
         Assert.Equal("000123", e.NumeroExtrato);
@@ -41,7 +41,7 @@ public class ExtratoLeituraTests
     [Fact]
     public void Resposta_cortada_vira_mensagem_clara()
     {
-        var ex = Assert.Throws<InvalidOperationException>(() => ExtratorExtratoClaude.Interpretar("{\"linhas\":[{\"seg"));
+        var ex = Assert.Throws<InvalidOperationException>(() => ExtratorExtratoOpenRouter.Interpretar("{\"linhas\":[{\"seg"));
         Assert.Contains("incompleta", ex.Message);
     }
 
@@ -49,7 +49,7 @@ public class ExtratoLeituraTests
     public void Esquema_exige_todos_os_campos()
     {
         // Saída estruturada: todo objeto precisa de additionalProperties=false e de todas as propriedades em required.
-        using var doc = JsonDocument.Parse(ExtratorExtratoClaude.EsquemaJson);
+        using var doc = JsonDocument.Parse(ExtratorExtratoOpenRouter.EsquemaJson);
         void Conferir(JsonElement obj)
         {
             Assert.False(obj.GetProperty("additionalProperties").GetBoolean());
@@ -62,9 +62,30 @@ public class ExtratoLeituraTests
     }
 
     [Fact]
+    public void Tira_cerca_de_codigo_em_volta_do_json()
+    {
+        var e = ExtratorExtratoOpenRouter.Interpretar("Aqui está:\n```json\n{\"seguradora\":\"X\",\"linhas\":[],\"avisos\":[]}\n```");
+        Assert.Equal("X", e.Seguradora);
+    }
+
+    [Fact]
+    public async Task Sem_chave_do_openrouter_explica_o_que_configurar()
+    {
+        var anterior = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
+        Environment.SetEnvironmentVariable("OPENROUTER_API_KEY", null);
+        try
+        {
+            var extrator = new ExtratorExtratoOpenRouter(new NfseOptions());
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => extrator.LerAsync("%PDF-1.4 teste"u8.ToArray()));
+            Assert.Contains("ChaveApiOpenRouter", ex.Message);
+        }
+        finally { Environment.SetEnvironmentVariable("OPENROUTER_API_KEY", anterior); }
+    }
+
+    [Fact]
     public async Task Recusa_arquivo_que_nao_e_pdf_sem_chamar_a_api()
     {
-        var extrator = new ExtratorExtratoClaude(new NfseOptions());
+        var extrator = new ExtratorExtratoOpenRouter(new NfseOptions());
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => extrator.LerAsync("nao sou pdf"u8.ToArray()));
         Assert.Contains("PDF", ex.Message);
     }

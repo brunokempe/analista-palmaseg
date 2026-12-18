@@ -1,9 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using Anthropic;
-using Anthropic.Exceptions;
-using Anthropic.Models.Beta.Messages;
+using System.Text.Json.Nodes;
 
 namespace AnalistaPalmaseg.Core.Services.Nfse;
 
@@ -35,16 +33,19 @@ public record ExtratoLido(
     int TokensEntrada = 0,
     int TokensSaida = 0);
 
-/// <summary>Lê um extrato de comissão em PDF. A implementação real chama o Claude; os testes usam uma falsa.</summary>
+/// <summary>Lê um extrato de comissão em PDF. A implementação real chama a IA (OpenRouter); os testes usam uma falsa.</summary>
 public interface IExtratorExtrato
 {
     Task<ExtratoLido> LerAsync(byte[] pdf, CancellationToken ct = default);
 }
 
-/// <summary>Leitura do extrato pela API do Claude, com saída estruturada (JSON Schema).</summary>
-public class ExtratorExtratoClaude(NfseOptions options) : IExtratorExtrato
+/// <summary>
+/// Leitura do extrato pelo OpenRouter: o PDF vira texto no próprio OpenRouter (motor gratuito "cloudflare-ai")
+/// e o modelo devolve JSON no formato do <see cref="EsquemaJson"/>.
+/// </summary>
+public class ExtratorExtratoOpenRouter(NfseOptions options) : IExtratorExtrato
 {
-    /// <summary>Limite da requisição é 32 MB; o PDF vai em base64 (+33%).</summary>
+    /// <summary>Limite prático do arquivo; o PDF vai em base64 (+33%).</summary>
     public const int TamanhoMaximoPdf = 20 * 1024 * 1024;
 
     public const string Instrucoes = """
@@ -112,81 +113,53 @@ public class ExtratorExtratoClaude(NfseOptions options) : IExtratorExtrato
         if (pdf.Length > TamanhoMaximoPdf)
             throw new InvalidOperationException($"PDF muito grande ({pdf.Length / 1024 / 1024} MB). O limite é {TamanhoMaximoPdf / 1024 / 1024} MB.");
 
-        var client = string.IsNullOrWhiteSpace(options.ChaveApiClaude)
-            ? new AnthropicClient()
-            : new AnthropicClient { ApiKey = options.ChaveApiClaude };
-
-        var esquema = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(EsquemaJson)!;
-        var parametros = new MessageCreateParams
+        var corpo = new JsonObject
         {
-            Model = options.ModeloExtrato,
-            MaxTokens = 64000,
-            Betas = ["server-side-fallback-2026-07-01"],
-            Fallbacks = new Default(),
-            System = new List<BetaTextBlockParam> { new() { Text = Instrucoes } },
-            OutputConfig = new BetaOutputConfig { Format = new BetaJsonOutputFormat { Schema = esquema } },
-            Messages =
-            [
-                new BetaUserMessageParam
+            ["model"] = options.ModeloExtrato,
+            ["max_tokens"] = 32000,
+            ["messages"] = new JsonArray
+            {
+                new JsonObject { ["role"] = "system", ["content"] = Instrucoes },
+                new JsonObject
                 {
-                    Content = new List<BetaContentBlockParam>
+                    ["role"] = "user",
+                    ["content"] = new JsonArray
                     {
-                        new BetaRequestDocumentBlock { Source = new BetaBase64PdfSource { Data = Convert.ToBase64String(pdf) } },
-                        new BetaTextBlockParam { Text = "Extraia o extrato de comissão deste PDF." },
+                        new JsonObject { ["type"] = "text", ["text"] = "Extraia o extrato de comissão deste PDF. Responda só com o JSON." },
+                        new JsonObject
+                        {
+                            ["type"] = "file",
+                            ["file"] = new JsonObject
+                            {
+                                ["filename"] = "extrato.pdf",
+                                ["file_data"] = "data:application/pdf;base64," + Convert.ToBase64String(pdf),
+                            },
+                        },
                     },
                 },
-            ],
+            },
+            // Motor gratuito de PDF → texto. Sem ele o OpenRouter usaria o OCR pago (mistral-ocr).
+            ["plugins"] = new JsonArray { new JsonObject { ["id"] = "file-parser", ["pdf"] = new JsonObject { ["engine"] = "cloudflare-ai" } } },
+            ["response_format"] = new JsonObject
+            {
+                ["type"] = "json_schema",
+                ["json_schema"] = new JsonObject { ["name"] = "extrato_comissao", ["strict"] = true, ["schema"] = JsonNode.Parse(EsquemaJson) },
+            },
         };
 
-        var texto = new StringBuilder();
-        bool recusada = false, cortada = false;
-        string? modelo = null;
-        long entrada = 0, saida = 0;
-        try
-        {
-            await foreach (var evento in client.Beta.Messages.CreateStreaming(parametros, ct))
-            {
-                if (evento.TryPickStart(out var inicio))
-                {
-                    modelo = inicio.Message.Model;
-                    entrada = inicio.Message.Usage.InputTokens;
-                }
-                else if (evento.TryPickContentBlockDelta(out var delta) && delta.Delta.TryPickText(out var t))
-                {
-                    texto.Append(t.Text);
-                }
-                else if (evento.TryPickDelta(out var fim))
-                {
-                    recusada |= fim.Delta.StopReason == BetaStopReason.Refusal;
-                    cortada |= fim.Delta.StopReason == BetaStopReason.MaxTokens;
-                    saida = fim.Usage.OutputTokens;
-                }
-            }
-        }
-        catch (AnthropicUnauthorizedException)
-        {
-            throw new InvalidOperationException(
-                "A chave da API do Claude foi recusada. Confira Nfse:ChaveApiClaude no appsettings desta estação.");
-        }
-        catch (AnthropicRateLimitException)
-        {
-            throw new InvalidOperationException("Limite de uso da API do Claude atingido. Tente de novo em alguns minutos.");
-        }
-        catch (AnthropicIOException ex)
-        {
-            throw new InvalidOperationException($"Sem conexão com a API do Claude: {ex.Message}");
-        }
-
-        if (recusada)
+        var resposta = await new OpenRouterCliente(options).ChatAsync(corpo, ct);
+        var motivo = OpenRouterCliente.MotivoFim(resposta);
+        if (motivo == "content_filter")
             throw new InvalidOperationException("A leitura foi recusada pelo modelo. Confira se o arquivo é mesmo um extrato de comissão.");
-        if (cortada)
+        if (motivo == "length")
             throw new InvalidOperationException("O extrato é grande demais para uma leitura só. Divida o PDF em partes e importe cada uma.");
 
-        return Interpretar(texto.ToString()) with
+        var (entrada, saida) = OpenRouterCliente.Uso(resposta);
+        return Interpretar(OpenRouterCliente.TextoDaResposta(resposta)) with
         {
-            Modelo = modelo ?? options.ModeloExtrato,
-            TokensEntrada = (int)entrada,
-            TokensSaida = (int)saida,
+            Modelo = resposta["model"]?.GetValue<string>() ?? options.ModeloExtrato,
+            TokensEntrada = entrada,
+            TokensSaida = saida,
         };
     }
 
@@ -194,6 +167,7 @@ public class ExtratorExtratoClaude(NfseOptions options) : IExtratorExtrato
     public static ExtratoLido Interpretar(string json)
     {
         JsonDocument doc;
+        json = SemCercaDeCodigo(json);
         try { doc = JsonDocument.Parse(json); }
         catch (JsonException) { throw new InvalidOperationException("A resposta da leitura veio incompleta. Tente de novo."); }
 
@@ -228,7 +202,16 @@ public class ExtratorExtratoClaude(NfseOptions options) : IExtratorExtrato
         }
     }
 
-    private static string? Texto(JsonElement e, string nome) =>
+    /// <summary>Alguns modelos embrulham o JSON em ```json ... ```; tira a cerca e o texto em volta.</summary>
+    internal static string SemCercaDeCodigo(string texto)
+    {
+        var t = texto.Trim();
+        var ini = t.IndexOf('{');
+        var fim = t.LastIndexOf('}');
+        return ini > 0 && fim > ini ? t[ini..(fim + 1)] : t;
+    }
+
+        private static string? Texto(JsonElement e, string nome) =>
         e.TryGetProperty(nome, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString())
             ? v.GetString()!.Trim()
             : null;

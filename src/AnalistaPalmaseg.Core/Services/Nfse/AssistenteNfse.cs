@@ -4,9 +4,6 @@ using System.Text.Json.Nodes;
 using AnalistaPalmaseg.Core.Data;
 using AnalistaPalmaseg.Core.Models;
 using AnalistaPalmaseg.Core.Utils;
-using Anthropic;
-using Anthropic.Exceptions;
-using Anthropic.Models.Beta.Messages;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnalistaPalmaseg.Core.Services.Nfse;
@@ -42,37 +39,25 @@ public record RespostaAssistente(
     int TokensEntrada,
     int TokensSaida);
 
-/// <summary>Chamada ao modelo. A real usa a API do Claude; os testes usam uma falsa.</summary>
+/// <summary>Chamada ao modelo (corpo e resposta no formato de chat do OpenRouter). Os testes usam uma falsa.</summary>
 public interface IClienteAssistenteNfse
 {
-    Task<BetaMessage> EnviarAsync(MessageCreateParams parametros, CancellationToken ct);
+    Task<JsonObject> EnviarAsync(JsonObject corpo, CancellationToken ct);
 }
 
-public class ClienteAssistenteNfseClaude(NfseOptions options) : IClienteAssistenteNfse
+public class ClienteAssistenteNfseOpenRouter(NfseOptions options) : IClienteAssistenteNfse
 {
-    public async Task<BetaMessage> EnviarAsync(MessageCreateParams parametros, CancellationToken ct)
+    public Task<JsonObject> EnviarAsync(JsonObject corpo, CancellationToken ct) => new OpenRouterCliente(options).ChatAsync(corpo, ct);
+}
+
+/// <summary>Uma ferramenta: nome, para que serve e o JSON Schema dos argumentos.</summary>
+public record FerramentaAssistente(string Nome, string Descricao, string Esquema)
+{
+    public JsonObject ParaRequisicao() => new()
     {
-        var client = string.IsNullOrWhiteSpace(options.ChaveApiClaude)
-            ? new AnthropicClient()
-            : new AnthropicClient { ApiKey = options.ChaveApiClaude };
-        try
-        {
-            return await client.Beta.Messages.Create(parametros, ct);
-        }
-        catch (AnthropicUnauthorizedException)
-        {
-            throw new InvalidOperationException(
-                "A chave da API do Claude foi recusada. Confira Nfse:ChaveApiClaude no appsettings desta estação.");
-        }
-        catch (AnthropicRateLimitException)
-        {
-            throw new InvalidOperationException("Limite de uso da API do Claude atingido. Tente de novo em alguns minutos.");
-        }
-        catch (AnthropicIOException ex)
-        {
-            throw new InvalidOperationException($"Sem conexão com a API do Claude: {ex.Message}");
-        }
-    }
+        ["type"] = "function",
+        ["function"] = new JsonObject { ["name"] = Nome, ["description"] = Descricao, ["parameters"] = JsonNode.Parse(Esquema) },
+    };
 }
 
 /// <summary>
@@ -91,14 +76,9 @@ public class FerramentasAssistenteNfse(
     /// <summary>Sem escapar acentos: o resultado vai para o modelo, não para uma página.</summary>
     private static readonly JsonSerializerOptions Json = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private static BetaTool Ferramenta(string nome, string descricao, string esquema) => new()
-    {
-        Name = nome,
-        Description = descricao,
-        InputSchema = InputSchema.FromRawUnchecked(JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(esquema)!),
-    };
+    private static FerramentaAssistente Ferramenta(string nome, string descricao, string esquema) => new(nome, descricao, esquema);
 
-    public static IReadOnlyList<BetaTool> Definicoes { get; } =
+    public static IReadOnlyList<FerramentaAssistente> Definicoes { get; } =
     [
         Ferramenta("listar_cnpjs",
             "Lista os CNPJs emissores que a pessoa pode ver, com os serviços cadastrados de cada um e se ela pode emitir por ele. " +
@@ -374,7 +354,7 @@ public class ConversaAssistenteNfse
     private readonly IClienteAssistenteNfse _cliente;
     private readonly FerramentasAssistenteNfse _ferramentas;
     private readonly NfseOptions _options;
-    private readonly List<BetaMessageParam> _historico = [];
+    private readonly List<JsonObject> _historico = [];
     private readonly List<RascunhoNotaAssistente> _rascunhos = [];
     private readonly DateTime _hoje;
 
@@ -426,7 +406,7 @@ public class ConversaAssistenteNfse
         if (string.IsNullOrWhiteSpace(texto)) throw new InvalidOperationException("Escreva uma pergunta.");
         var inicioHistorico = _historico.Count;
         var rascunhosAntes = _rascunhos.Count;
-        _historico.Add(new BetaUserMessageParam { Content = new List<BetaContentBlockParam> { new BetaTextBlockParam { Text = texto.Trim() } } });
+        _historico.Add(new JsonObject { ["role"] = "user", ["content"] = texto.Trim() });
         var consultas = new List<string>();
         int entrada = 0, saida = 0;
 
@@ -434,42 +414,47 @@ public class ConversaAssistenteNfse
         {
             for (var volta = 0; volta < MaximoVoltas; volta++)
             {
-                var resposta = await _cliente.EnviarAsync(Parametros(), ct);
-                entrada += (int)resposta.Usage.InputTokens;
-                saida += (int)resposta.Usage.OutputTokens;
+                var resposta = await _cliente.EnviarAsync(Corpo(), ct);
+                var (e, sa) = OpenRouterCliente.Uso(resposta);
+                entrada += e;
+                saida += sa;
 
-                // Devolve o conteúdo exatamente como veio (inclusive blocos de raciocínio), como a API pede.
-                _historico.Add(new BetaAssistantMessageParam { Content = resposta.Content.Select(ParaParametro).ToList() });
+                var mensagem = resposta["choices"]?[0]?["message"] as JsonObject
+                               ?? throw new InvalidOperationException("A IA devolveu uma resposta vazia. Tente de novo.");
+                // Devolve a mensagem do modelo como veio (inclusive raciocínio e tool_calls) no histórico.
+                var copia = (JsonObject)mensagem.DeepClone();
+                copia["role"] = "assistant";
+                _historico.Add(copia);
 
-                if (resposta.StopReason == BetaStopReason.Refusal)
+                var motivo = OpenRouterCliente.MotivoFim(resposta);
+                if (motivo == "content_filter")
                     return Fim("O assistente não pode responder a esse pedido. Reformule a pergunta.");
 
-                var usos = resposta.Content.Select(b => b.TryPickToolUse(out var u) ? u : null).OfType<BetaToolUseBlock>().ToList();
-                if (resposta.StopReason != BetaStopReason.ToolUse || usos.Count == 0)
+                var chamadas = (mensagem["tool_calls"] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
+                if (chamadas.Count == 0)
                 {
-                    var textoFinal = string.Join("\n\n", resposta.Content
-                        .Select(b => b.TryPickText(out var t) ? t.Text : null).OfType<string>().Where(t => t.Length > 0));
-                    if (resposta.StopReason == BetaStopReason.MaxTokens)
+                    var textoFinal = OpenRouterCliente.TextoDaResposta(resposta).Trim();
+                    if (motivo == "length")
                         textoFinal += "\n\n(A resposta foi cortada por ser longa demais. Peça um resumo ou um filtro menor.)";
                     return Fim(textoFinal.Length > 0 ? textoFinal : "(sem resposta)");
                 }
 
-                var resultados = new List<BetaContentBlockParam>();
-                foreach (var uso in usos)
+                foreach (var chamada in chamadas)
                 {
-                    consultas.Add(NomeAmigavel(uso.Name));
-                    var entradaJson = JsonSerializer.SerializeToElement(uso.Input);
+                    var id = chamada["id"]?.GetValue<string>() ?? "";
+                    var nome = chamada["function"]?["name"]?.GetValue<string>() ?? "";
+                    consultas.Add(NomeAmigavel(nome));
+                    string conteudo;
                     try
                     {
-                        var conteudo = await _ferramentas.ExecutarAsync(uso.Name, entradaJson, this);
-                        resultados.Add(new BetaToolResultBlockParam(uso.ID) { Content = conteudo });
+                        conteudo = await _ferramentas.ExecutarAsync(nome, Argumentos(chamada), this);
                     }
-                    catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+                    catch (Exception ex) when (ex is InvalidOperationException or JsonException)
                     {
-                        resultados.Add(new BetaToolResultBlockParam(uso.ID) { Content = "Erro: " + ex.Message, IsError = true });
+                        conteudo = "Erro: " + ex.Message;
                     }
+                    _historico.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = id, ["content"] = conteudo });
                 }
-                _historico.Add(new BetaUserMessageParam { Content = resultados });
             }
             return Fim("A pergunta precisou de consultas demais. Divida em perguntas menores.");
         }
@@ -489,20 +474,35 @@ public class ConversaAssistenteNfse
         }
     }
 
-    private MessageCreateParams Parametros() => new()
+    private JsonObject Corpo()
     {
-        Model = _options.ModeloAssistente,
-        MaxTokens = 16000,
-        Betas = ["server-side-fallback-2026-07-01"],
-        Fallbacks = new Default(),
-        System = new List<BetaTextBlockParam> { new() { Text = Instrucoes(_hoje) } },
-        Tools = FerramentasAssistenteNfse.Definicoes.Select(t => (BetaToolUnion)t).ToList(),
-        Messages = _historico.ToList(),
-    };
+        var mensagens = new JsonArray { new JsonObject { ["role"] = "system", ["content"] = Instrucoes(_hoje) } };
+        foreach (var m in _historico) mensagens.Add(m.DeepClone());
+        var ferramentas = new JsonArray();
+        foreach (var f in FerramentasAssistenteNfse.Definicoes) ferramentas.Add(f.ParaRequisicao());
+        return new JsonObject
+        {
+            ["model"] = _options.ModeloAssistente,
+            ["max_tokens"] = 8000,
+            ["messages"] = mensagens,
+            ["tools"] = ferramentas,
+            ["tool_choice"] = "auto",
+        };
+    }
 
-    /// <summary>Bloco da resposta → bloco de entrada idêntico (mesmo JSON), para reenviar no histórico.</summary>
-    public static BetaContentBlockParam ParaParametro(BetaContentBlock bloco) =>
-        JsonSerializer.Deserialize<BetaContentBlockParam>(JsonSerializer.Serialize(bloco))!;
+    /// <summary>Argumentos de uma chamada de ferramenta: o OpenRouter manda como texto JSON.</summary>
+    public static JsonElement Argumentos(JsonObject chamada)
+    {
+        var args = chamada["function"]?["arguments"];
+        if (args is null) return JsonSerializer.SerializeToElement(new { });
+        if (args is JsonValue v && v.TryGetValue<string>(out var texto))
+        {
+            if (string.IsNullOrWhiteSpace(texto)) return JsonSerializer.SerializeToElement(new { });
+            try { return JsonDocument.Parse(texto).RootElement.Clone(); }
+            catch (JsonException) { throw new InvalidOperationException("Os argumentos da ferramenta vieram em JSON inválido."); }
+        }
+        return JsonSerializer.SerializeToElement(args);
+    }
 
     public static string NomeAmigavel(string ferramenta) => ferramenta switch
     {

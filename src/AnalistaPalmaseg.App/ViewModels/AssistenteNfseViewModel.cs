@@ -37,7 +37,7 @@ public record MensagemChatVm(bool EhUsuario, string Texto, string? Consultas = n
     public bool TemTexto => !string.IsNullOrEmpty(Texto);
 }
 
-/// <summary>Notas fiscais › Assistente: perguntas e rascunhos de nota em linguagem natural (Claude).</summary>
+/// <summary>Notas fiscais › Assistente: perguntas e rascunhos de nota em linguagem natural (IA pelo OpenRouter).</summary>
 public partial class AssistenteNfseViewModel(AssistenteNfseService assistente, SessaoService sessao) : ObservableObject
 {
     private ConversaAssistenteNfse? _conversa;

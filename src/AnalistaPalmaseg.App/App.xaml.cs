@@ -63,7 +63,7 @@ public partial class App : Application
                 services.AddSingleton<NfseFilaSinal>();
                 services.AddTransient<NotaFiscalService>();
                 services.AddTransient<ConsultaNfseService>();
-                services.AddSingleton<IExtratorExtrato, ExtratorExtratoClaude>();
+                services.AddSingleton<IExtratorExtrato, ExtratorExtratoOpenRouter>();
                 services.AddTransient<ImportacaoExtratoService>();
                 services.AddTransient<AcessoNfseService>();
                 services.AddTransient<AuditoriaNfseService>();
@@ -73,7 +73,7 @@ public partial class App : Application
                 services.AddTransient<ChaveApiNfseService>();
                 services.AddTransient<ApiNfseService>();
                 services.AddTransient<RecebimentoNfseService>();
-                services.AddSingleton<IClienteAssistenteNfse, ClienteAssistenteNfseClaude>();
+                services.AddSingleton<IClienteAssistenteNfse, ClienteAssistenteNfseOpenRouter>();
                 services.AddTransient<FerramentasAssistenteNfse>();
                 services.AddTransient<AssistenteNfseService>();
                 services.AddHostedService<NfseFilaWorker>();

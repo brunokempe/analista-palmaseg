@@ -148,7 +148,7 @@
         <!-- Pergunta -->
         <DockPanel Grid.Row="2" Margin="0,12,0,0">
             <TextBlock DockPanel.Dock="Bottom" FontSize="11" Margin="2,6,0,0" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
-                       Text="As perguntas e os dados consultados (nomes, CPF/CNPJ e valores das notas) vão para a IA da Anthropic (Claude). Confira os números importantes na tela Notas."/>
+                       Text="As perguntas e os dados consultados (nomes, CPF/CNPJ e valores das notas) vão para a IA pelo OpenRouter (modelo gratuito: o provedor pode guardar ou usar os dados). Confira os números importantes na tela Notas."/>
             <Button DockPanel.Dock="Right" Command="{Binding EnviarCommand}" Height="48" Margin="12,0,0,0" Width="110"
                     Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White" Background="{StaticResource PrimaryBrush}"
                     Content="ENVIAR"/>

@@ -1,39 +1,59 @@
+using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AnalistaPalmaseg.Core.Services.Nfse;
-using Anthropic.Models.Beta.Messages;
 
 namespace AnalistaPalmaseg.Core.Tests;
 
-/// <summary>Modelo falso: devolve respostas prontas, em ordem, e guarda o que recebeu.</summary>
+/// <summary>Modelo falso: devolve respostas prontas (formato de chat do OpenRouter), em ordem, e guarda o que recebeu.</summary>
 public sealed class ClienteAssistenteRoteiro(params string[] respostasJson) : IClienteAssistenteNfse
 {
     private int _i;
-    public List<MessageCreateParams> Recebidos { get; } = [];
+    public List<JsonObject> Recebidos { get; } = [];
 
-    public Task<BetaMessage> EnviarAsync(MessageCreateParams parametros, CancellationToken ct)
+    public Task<JsonObject> EnviarAsync(JsonObject corpo, CancellationToken ct)
     {
-        Recebidos.Add(parametros);
+        Recebidos.Add((JsonObject)corpo.DeepClone());
         if (_i >= respostasJson.Length) throw new InvalidOperationException("Roteiro acabou.");
-        return Task.FromResult(JsonSerializer.Deserialize<BetaMessage>(respostasJson[_i++])!);
+        return Task.FromResult(JsonNode.Parse(respostasJson[_i++])!.AsObject());
     }
 
-    public static string Ferramenta(string id, string nome, object entrada) => Mensagem("tool_use",
-        $$"""[{"type":"thinking","thinking":"","signature":"sig-{{id}}"},{"type":"tool_use","id":"{{id}}","name":"{{nome}}","input":{{JsonSerializer.Serialize(entrada)}}}]""");
+    public static string Ferramenta(string id, string nome, object entrada) => Mensagem("tool_calls", new JsonObject
+    {
+        ["role"] = "assistant",
+        ["content"] = null,
+        ["reasoning"] = "pensando em " + id,
+        ["tool_calls"] = new JsonArray
+        {
+            new JsonObject
+            {
+                ["id"] = id, ["type"] = "function",
+                ["function"] = new JsonObject { ["name"] = nome, ["arguments"] = JsonSerializer.Serialize(entrada) },
+            },
+        },
+    });
 
-    public static string Texto(string texto) => Mensagem("end_turn", $$"""[{"type":"text","text":{{JsonSerializer.Serialize(texto)}}}]""");
+    public static string Texto(string texto) => Mensagem("stop", new JsonObject { ["role"] = "assistant", ["content"] = texto });
 
-    public static string Mensagem(string parada, string conteudo) =>
-        $$"""{"id":"msg","type":"message","role":"assistant","model":"claude-opus-5-5","stop_reason":"{{parada}}","stop_sequence":null,"usage":{"input_tokens":100,"output_tokens":20},"content":{{conteudo}}}""";
+    private static string Mensagem(string motivo, JsonObject mensagem) => new JsonObject
+    {
+        ["id"] = "gen-1", ["model"] = "z-ai/glm-5.3:free", ["object"] = "chat.completion",
+        ["choices"] = new JsonArray { new JsonObject { ["index"] = 0, ["finish_reason"] = motivo, ["message"] = mensagem } },
+        ["usage"] = new JsonObject { ["prompt_tokens"] = 100, ["completion_tokens"] = 20, ["total_tokens"] = 120 },
+    }.ToJsonString();
 }
 
 public class AssistenteNfseTests
 {
     [Fact]
-    public void Bloco_da_resposta_volta_identico_no_historico()
+    public void Argumentos_vem_como_texto_json()
     {
-        var msg = JsonSerializer.Deserialize<BetaMessage>(ClienteAssistenteRoteiro.Ferramenta("t1", "buscar_notas", new { texto = "fulano" }))!;
-        foreach (var b in msg.Content)
-            Assert.Equal(JsonSerializer.Serialize(b), JsonSerializer.Serialize(ConversaAssistenteNfse.ParaParametro(b)));
+        var chamada = new JsonObject { ["function"] = new JsonObject { ["name"] = "buscar_notas", ["arguments"] = "{\"texto\":\"fulano\"}" } };
+        Assert.Equal("fulano", ConversaAssistenteNfse.Argumentos(chamada).GetProperty("texto").GetString());
+        chamada["function"]!["arguments"] = "";
+        Assert.Equal(JsonValueKind.Object, ConversaAssistenteNfse.Argumentos(chamada).ValueKind);
+        chamada["function"]!["arguments"] = "{quebrado";
+        Assert.Throws<InvalidOperationException>(() => ConversaAssistenteNfse.Argumentos(chamada));
     }
 
     [Fact]
@@ -42,9 +62,11 @@ public class AssistenteNfseTests
         Assert.Equal(5, FerramentasAssistenteNfse.Definicoes.Count);
         foreach (var t in FerramentasAssistenteNfse.Definicoes)
         {
-            Assert.Matches("^[a-z_]+$", t.Name);
-            Assert.False(string.IsNullOrWhiteSpace(t.Description));
-            Assert.Contains("\"type\":\"object\"", JsonSerializer.Serialize(t.InputSchema));
+            Assert.Matches("^[a-z_]+$", t.Nome);
+            Assert.False(string.IsNullOrWhiteSpace(t.Descricao));
+            var req = t.ParaRequisicao();
+            Assert.Equal("function", req["type"]!.GetValue<string>());
+            Assert.Equal("object", req["function"]!["parameters"]!["type"]!.GetValue<string>());
         }
     }
 
@@ -56,5 +78,17 @@ public class AssistenteNfseTests
         var e = JsonSerializer.SerializeToElement(new { c = texto });
         Assert.Equal(new DateTime(ano, mes, 1), FerramentasAssistenteNfse.Competencia(e, "c"));
         Assert.Null(FerramentasAssistenteNfse.Competencia(JsonSerializer.SerializeToElement(new { c = "11/2026" }), "c"));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, null, "recusada")]
+    [InlineData(HttpStatusCode.TooManyRequests, null, "Limite de uso")]
+    [InlineData(HttpStatusCode.OK, "rate_limit_exceeded", "Limite de uso")]
+    [InlineData(HttpStatusCode.PaymentRequired, null, "sem créditos")]
+    [InlineData(HttpStatusCode.NotFound, null, "settings/privacy")]
+    public void Erros_do_openrouter_viram_mensagem_clara(HttpStatusCode status, string? tipo, string trecho)
+    {
+        var erro = tipo is null ? null : new JsonObject { ["code"] = 429, ["message"] = "x", ["metadata"] = new JsonObject { ["error_type"] = tipo } };
+        Assert.Contains(trecho, OpenRouterCliente.Mensagem(status, erro, null));
     }
 }
