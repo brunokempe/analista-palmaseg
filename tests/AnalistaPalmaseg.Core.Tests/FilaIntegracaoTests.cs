@@ -325,4 +325,141 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
         Assert.Single(await consulta.BuscarAsync(new FiltroNotas(Busca: seguradora.ChaveAcesso)));
         Assert.Empty(await consulta.BuscarAsync(new FiltroNotas(Busca: "ninguem")));
     }
+
+    // ── Fase 3: importação de extrato ─────────────────────────────────
+
+    private sealed class ExtratorFalso(ExtratoLido resultado) : IExtratorExtrato
+    {
+        public int Chamadas;
+        public Task<ExtratoLido> LerAsync(byte[] pdf, CancellationToken ct = default)
+        {
+            Chamadas++;
+            return Task.FromResult(resultado);
+        }
+    }
+
+    private static ExtratoLido ExtratoTeste(decimal? totalImpresso = 315.96m) => new(
+        "PORTO SEGURO CIA DE SEGUROS GERAIS", "11444777000161", "000123", null,
+        new DateTime(2026, 11, 1), new DateTime(2026, 11, 30), totalImpresso,
+        [
+            new LinhaExtratoLida("FULANO DE TESTE", "52998224725", "0531.12.345678", "0", null, "1/10", "Auto", 1000m, 20m, 215.96m),
+            new LinhaExtratoLida("CICLANO DE TESTE", null, "99887766", null, null, "1/1", "Residencial", 500m, 20m, 100m),
+            new LinhaExtratoLida("ESTORNO DE TESTE", null, null, null, null, null, null, null, null, -20m),
+        ],
+        []);
+
+    private static readonly byte[] PdfFalso = "%PDF-1.4 extrato de teste"u8.ToArray();
+
+    private async Task<(ImportacaoExtratoService Servico, ExtratorFalso Extrator, PedidoEmissao Pedido)> PrepararImportacaoAsync(
+        ExtratoLido? lido = null)
+    {
+        var pedido = await PrepararAsync();
+        await using (var ctx = _factory.CreateDbContext())
+        {
+            ctx.Seguradoras.Add(new Seguradora { Nome = "Porto", Cnpj = "11444777000161", Ativo = true });
+            var imp = new ImportacaoApolice { ImportadoEm = DateTime.Now, ArquivoOrigem = "teste.xlsx" };
+            imp.Apolices.Add(new Apolice { NumeroApolice = "053112345678", Segurado = "FULANO DE TESTE", Seguradora = "Porto",
+                Ramo = "Auto", DataVencimentoPagamento = DateOnly.FromDateTime(DateTime.Today) });
+            ctx.ImportacoesApolice.Add(imp);
+            ctx.SeguroNovos.Add(new SeguroNovo { Segurado = "Ciclano de Teste", Cia = "Porto Seguro" });
+            ctx.Clientes.Add(new Cliente { Nome = "CICLANO DE TESTE", Cpf = "111.444.777-35" });
+            await ctx.SaveChangesAsync();
+        }
+        var (notas, _, cadastro) = Servicos();
+        var extrator = new ExtratorFalso(lido ?? ExtratoTeste());
+        return (new ImportacaoExtratoService(_factory, extrator, cadastro, notas), extrator, pedido);
+    }
+
+    [SkippableFact]
+    public async Task Importa_confere_vincula_e_bloqueia_duplicado()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var (servico, extrator, pedido) = await PrepararImportacaoAsync();
+
+        var imp = await servico.ImportarAsync(pedido.EmissorId, PdfFalso, @"C:\temp\extrato.pdf", DateTime.Today, "teste");
+        Assert.Equal("extrato.pdf", imp.NomeArquivo);
+        Assert.NotNull(imp.SeguradoraId);                      // achada pelo CNPJ
+        Assert.Equal(295.96m, imp.TotalLido);
+        Assert.False(imp.TotalConfere);                         // impresso 315,96 x lido 295,96
+        Assert.Contains("não bate", imp.AvisosLeitura);
+        Assert.Contains("estornos", imp.AvisosLeitura);
+        Assert.False(imp.Itens[2].Selecionado);                 // estorno começa desmarcado
+        Assert.StartsWith("Apólice 053112345678", imp.Itens[0].Vinculo); // pelo número, ignorando pontuação
+        Assert.StartsWith("Seguro novo", imp.Itens[1].Vinculo);           // pelo nome do segurado
+        Assert.Null(imp.Itens[2].Vinculo);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            servico.ImportarAsync(pedido.EmissorId, PdfFalso, "outro-nome.pdf", DateTime.Today, "teste"));
+        Assert.Contains("já foi importado", ex.Message);
+        Assert.Equal(1, extrator.Chamadas);                     // duplicado nem chega a chamar a IA
+
+        // Mesmo número de extrato em outro arquivo: importa, mas avisa.
+        var outro = await servico.ImportarAsync(pedido.EmissorId, "%PDF-1.4 reimpresso"u8.ToArray(), "x.pdf", DateTime.Today, "teste");
+        Assert.Contains("já foi importado", outro.AvisosLeitura);
+
+        var historico = await servico.GetHistoricoAsync(pedido.EmissorId);
+        Assert.Equal(2, historico.Count);
+        Assert.Equal(3, historico[0].QtdeItens);
+    }
+
+    [SkippableFact]
+    public async Task Emite_agrupada_na_seguradora_e_nao_duplica()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var (servico, _, pedido) = await PrepararImportacaoAsync();
+        var (notas, _, _) = Servicos();
+        var imp = await servico.ImportarAsync(pedido.EmissorId, PdfFalso, "extrato.pdf", DateTime.Today, "teste");
+        await servico.SalvarRevisaoAsync(imp.Id, imp.SeguradoraId, DateTime.Today, ModoEmissaoExtrato.AgrupadaNaSeguradora,
+            "Rodapé de teste", []);
+
+        var r = await servico.EmitirAsync(imp.Id, pedido.ServicoId, "teste");
+        Assert.Equal(1, r.NotasEnfileiradas);
+        Assert.Empty(r.Problemas);
+
+        var lida = (await servico.GetAsync(imp.Id))!;
+        Assert.Equal(StatusImportacaoExtrato.Emitida, lida.Status);
+        var notaId = lida.Itens[0].NotaId!.Value;
+        Assert.Equal(notaId, lida.Itens[1].NotaId);
+        Assert.Null(lida.Itens[2].NotaId);
+        var nota = (await notas.GetAsync(notaId))!;
+        Assert.Equal(315.96m, nota.ValorServico);              // 215,96 + 100 (estorno desmarcado)
+        Assert.Equal("11444777000161", nota.Tomador!.Documento);
+        Assert.Contains("extrato nº 000123", nota.Descricao);
+        Assert.Contains("Rodapé de teste", nota.Descricao);
+        Assert.Equal($"EXTRATO:{imp.Id}", nota.ReferenciaExterna);
+
+        var de_novo = await servico.EmitirAsync(imp.Id, pedido.ServicoId, "teste");
+        Assert.Equal(0, de_novo.NotasEnfileiradas);
+        Assert.Single(await notas.GetRecentesAsync(pedido.EmissorId));
+    }
+
+    [SkippableFact]
+    public async Task Emite_uma_por_segurado_usando_cpf_do_cadastro()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var (servico, _, pedido) = await PrepararImportacaoAsync();
+        var imp = await servico.ImportarAsync(pedido.EmissorId, PdfFalso, "extrato.pdf", DateTime.Today, "teste");
+        // Marca o estorno para ver que ele é recusado na emissão por segurado.
+        var edicoes = imp.Itens.Select(i => new EdicaoItemExtrato(i.Id, true, i.Segurado, i.DocumentoSegurado, i.ValorComissao)).ToList();
+        await servico.SalvarRevisaoAsync(imp.Id, imp.SeguradoraId, DateTime.Today, ModoEmissaoExtrato.UmaPorSegurado, null, edicoes);
+
+        var r = await servico.EmitirAsync(imp.Id, pedido.ServicoId, "teste");
+        Assert.Equal(2, r.NotasEnfileiradas);                  // Fulano (CPF no extrato) e Ciclano (CPF pelo cadastro de clientes)
+        var problema = Assert.Single(r.Problemas);
+        Assert.Contains("ESTORNO", problema);
+
+        var lida = (await servico.GetAsync(imp.Id))!;
+        Assert.Equal(StatusImportacaoExtrato.EmRevisao, lida.Status); // estorno marcado e sem nota
+        Assert.NotEqual(lida.Itens[0].NotaId, lida.Itens[1].NotaId);
+        var notaCiclano = (await Servicos().Notas.GetAsync(lida.Itens[1].NotaId!.Value))!;
+        Assert.Equal("11144477735", notaCiclano.Tomador!.Documento);
+        Assert.Contains("Apólice 99887766", notaCiclano.Descricao);
+
+        // Desmarcar o estorno fecha a importação sem emitir de novo.
+        await servico.SalvarRevisaoAsync(imp.Id, imp.SeguradoraId, DateTime.Today, ModoEmissaoExtrato.UmaPorSegurado, null,
+            [new EdicaoItemExtrato(lida.Itens[2].Id, false, lida.Itens[2].Segurado, null, -20m)]);
+        var fim = await servico.EmitirAsync(imp.Id, pedido.ServicoId, "teste");
+        Assert.Equal(0, fim.NotasEnfileiradas);
+        Assert.Equal(StatusImportacaoExtrato.Emitida, (await servico.GetAsync(imp.Id))!.Status);
+    }
 }

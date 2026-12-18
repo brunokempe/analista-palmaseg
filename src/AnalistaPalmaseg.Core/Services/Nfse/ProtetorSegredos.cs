@@ -20,6 +20,15 @@ public class NfseOptions
 
     /// <summary>Liga o processamento da fila nesta estação.</summary>
     public bool ProcessarFila { get; set; } = true;
+
+    /// <summary>
+    /// Chave da API do Claude para ler extratos. Vazia: usa ANTHROPIC_API_KEY ou o login do `ant auth login`
+    /// desta estação, se houver.
+    /// </summary>
+    public string? ChaveApiClaude { get; set; }
+
+    /// <summary>Modelo usado na leitura de extratos.</summary>
+    public string ModeloExtrato { get; set; } = "claude-opus-5-5";
 }
 
 /// <summary>Cifra segredos (certificado, senha) com AES-256-GCM e a chave mestra da configuração.</summary>

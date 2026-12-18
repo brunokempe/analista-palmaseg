@@ -574,6 +574,171 @@ namespace AnalistaPalmaseg.Core.Migrations
                     b.ToTable("ImportacoesApolice");
                 });
 
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.ImportacaoExtrato", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<byte[]>("ArquivoPdf")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("AvisosLeitura")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CnpjSeguradoraLido")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("Competencia")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("CriadoPor")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("DataExtrato")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("EmissorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("EmitidaEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("EmitidaPor")
+                        .HasColumnType("text");
+
+                    b.Property<string>("HashArquivo")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ModeloIa")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Modo")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NomeArquivo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("NumeroExtrato")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("PeriodoAte")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime?>("PeriodoDe")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Rodape")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("SeguradoraId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SeguradoraLida")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TokensEntrada")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TokensSaida")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("TotalImpresso")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("TotalLido")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmissorId", "HashArquivo")
+                        .IsUnique();
+
+                    b.HasIndex("SeguradoraId", "NumeroExtrato");
+
+                    b.ToTable("ImportacoesExtrato");
+                });
+
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.ItemExtrato", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ApoliceId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DocumentoSegurado")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Endosso")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ImportacaoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NotaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NumeroApolice")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Parcela")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("PercentualComissao")
+                        .HasColumnType("numeric(7,4)");
+
+                    b.Property<decimal?>("Premio")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Proposta")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Ramo")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Segurado")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("SeguroNovoId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Selecionado")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("ValorComissao")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Vinculo")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportacaoId");
+
+                    b.HasIndex("NotaId");
+
+                    b.ToTable("ItensExtrato");
+                });
+
             modelBuilder.Entity("AnalistaPalmaseg.Core.Models.Lead", b =>
                 {
                     b.Property<int>("Id")
@@ -1729,6 +1894,42 @@ namespace AnalistaPalmaseg.Core.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.ImportacaoExtrato", b =>
+                {
+                    b.HasOne("AnalistaPalmaseg.Core.Models.EmissorNfse", "Emissor")
+                        .WithMany()
+                        .HasForeignKey("EmissorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AnalistaPalmaseg.Core.Models.Seguradora", "Seguradora")
+                        .WithMany()
+                        .HasForeignKey("SeguradoraId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Emissor");
+
+                    b.Navigation("Seguradora");
+                });
+
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.ItemExtrato", b =>
+                {
+                    b.HasOne("AnalistaPalmaseg.Core.Models.ImportacaoExtrato", "Importacao")
+                        .WithMany("Itens")
+                        .HasForeignKey("ImportacaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AnalistaPalmaseg.Core.Models.NotaFiscalServico", "Nota")
+                        .WithMany()
+                        .HasForeignKey("NotaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Importacao");
+
+                    b.Navigation("Nota");
+                });
+
             modelBuilder.Entity("AnalistaPalmaseg.Core.Models.MetaSeguradora", b =>
                 {
                     b.HasOne("AnalistaPalmaseg.Core.Models.Seguradora", "Seguradora")
@@ -1839,6 +2040,11 @@ namespace AnalistaPalmaseg.Core.Migrations
             modelBuilder.Entity("AnalistaPalmaseg.Core.Models.ImportacaoApolice", b =>
                 {
                     b.Navigation("Apolices");
+                });
+
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.ImportacaoExtrato", b =>
+                {
+                    b.Navigation("Itens");
                 });
 
             modelBuilder.Entity("AnalistaPalmaseg.Core.Models.NotaFiscalServico", b =>

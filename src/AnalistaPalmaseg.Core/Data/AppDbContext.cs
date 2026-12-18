@@ -36,6 +36,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Tomador>            Tomadores            { get; set; }
     public DbSet<NotaFiscalServico>  NotasFiscaisServico  { get; set; }
     public DbSet<EventoNfse>         EventosNfse          { get; set; }
+    public DbSet<ImportacaoExtrato>  ImportacoesExtrato   { get; set; }
+    public DbSet<ItemExtrato>        ItensExtrato         { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -273,6 +275,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.HasOne(x => x.Nota).WithMany(x => x.Eventos).HasForeignKey(x => x.NotaId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.NotaId, x.Tipo, x.NumeroPedido }).IsUnique();
+        });
+
+        modelBuilder.Entity<ImportacaoExtrato>(e =>
+        {
+            e.HasOne(x => x.Emissor).WithMany().HasForeignKey(x => x.EmissorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Seguradora).WithMany().HasForeignKey(x => x.SeguradoraId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => new { x.EmissorId, x.HashArquivo }).IsUnique();
+            e.HasIndex(x => new { x.SeguradoraId, x.NumeroExtrato });
+            e.Property(x => x.HashArquivo).HasMaxLength(64);
+            e.Property(x => x.TotalImpresso).HasColumnType("numeric(18,2)");
+            e.Property(x => x.TotalLido).HasColumnType("numeric(18,2)");
+            e.Ignore(x => x.TotalConfere);
+        });
+
+        modelBuilder.Entity<ItemExtrato>(e =>
+        {
+            e.HasOne(x => x.Importacao).WithMany(x => x.Itens).HasForeignKey(x => x.ImportacaoId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Nota).WithMany().HasForeignKey(x => x.NotaId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => x.NotaId);
+            e.Property(x => x.Premio).HasColumnType("numeric(18,2)");
+            e.Property(x => x.ValorComissao).HasColumnType("numeric(18,2)");
+            e.Property(x => x.PercentualComissao).HasColumnType("numeric(7,4)");
         });
     }
 }

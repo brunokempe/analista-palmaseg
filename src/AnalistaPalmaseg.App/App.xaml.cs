@@ -63,6 +63,8 @@ public partial class App : Application
                 services.AddSingleton<NfseFilaSinal>();
                 services.AddTransient<NotaFiscalService>();
                 services.AddTransient<ConsultaNfseService>();
+                services.AddSingleton<IExtratorExtrato, ExtratorExtratoClaude>();
+                services.AddTransient<ImportacaoExtratoService>();
                 services.AddHostedService<NfseFilaWorker>();
 
                 services.AddTransient<DatabaseInitializer>();
