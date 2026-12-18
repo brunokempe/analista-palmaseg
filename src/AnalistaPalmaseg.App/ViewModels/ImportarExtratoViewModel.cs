@@ -291,7 +291,7 @@ public partial class ImportarExtratoViewModel(
             return;
         try
         {
-            await importacaoService.DescartarAsync(Importacao.Id);
+            await importacaoService.DescartarAsync(Importacao.Id, sessao.NomeUsuario);
             await RecarregarAsync();
         }
         catch (Exception ex) { NotaAcoes.Aviso(ex.Message); }

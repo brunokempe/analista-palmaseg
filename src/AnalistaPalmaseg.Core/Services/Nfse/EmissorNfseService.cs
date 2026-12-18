@@ -31,7 +31,7 @@ public class EmissorNfseService(IDbContextFactory<AppDbContext> contextFactory, 
         return lista;
     }
 
-    public async Task<EmissorNfse> SalvarAsync(EmissorNfse emissor)
+    public async Task<EmissorNfse> SalvarAsync(EmissorNfse emissor, string? usuario = null)
     {
         emissor.Cnpj = DocumentoFiscal.SomenteDigitos(emissor.Cnpj);
         emissor.CodigoMunicipioIbge = DocumentoFiscal.SomenteDigitos(emissor.CodigoMunicipioIbge);
@@ -68,6 +68,8 @@ public class EmissorNfseService(IDbContextFactory<AppDbContext> contextFactory, 
             emissor.CriadoEm = DateTime.Now;
             emissor.Certificado = null;
             ctx.EmissoresNfse.Add(emissor);
+            Auditoria.Registrar(ctx, AcaoAuditoriaNfse.EmissorCriado, usuario,
+                $"Emissor cadastrado: {emissor.RazaoSocial} ({Auditoria.Cnpj(emissor.Cnpj)}), ambiente {emissor.Ambiente}.", emissor: emissor);
         }
         else
         {
@@ -79,7 +81,14 @@ public class EmissorNfseService(IDbContextFactory<AppDbContext> contextFactory, 
                 throw new InvalidOperationException("O próximo número da DPS não pode voltar (evita numeração duplicada).");
 
             ctx.Entry(atual).CurrentValues.SetValues(emissor);
+            var mudancas = ctx.Entry(atual).Properties
+                .Where(p => p.IsModified && p.Metadata.Name is not (nameof(EmissorNfse.AtualizadoEm) or nameof(EmissorNfse.CriadoEm)))
+                .Select(p => $"{p.Metadata.Name}: {p.OriginalValue ?? "vazio"} → {p.CurrentValue ?? "vazio"}")
+                .ToList();
             atual.AtualizadoEm = DateTime.Now;
+            if (mudancas.Count > 0)
+                Auditoria.Registrar(ctx, AcaoAuditoriaNfse.EmissorAlterado, usuario,
+                    $"{atual.RazaoSocial}: {string.Join("; ", mudancas)}.", emissor: atual);
         }
         await ctx.SaveChangesAsync();
         return emissor;
@@ -112,6 +121,9 @@ public class EmissorNfseService(IDbContextFactory<AppDbContext> contextFactory, 
         cert.CarregadoEm = DateTime.Now;
         cert.CarregadoPor = usuario;
         if (emissor.Certificado is null) ctx.CertificadosEmissor.Add(cert);
+        Auditoria.Registrar(ctx, AcaoAuditoriaNfse.CertificadoCarregado, usuario,
+            $"Certificado A1 de {info.Titular} carregado (válido até {info.ValidoAte:dd/MM/yyyy}, thumbprint {info.Thumbprint}).",
+            emissor: emissor);
 
         await ctx.SaveChangesAsync();
         return info;
@@ -163,6 +175,10 @@ public class EmissorNfseService(IDbContextFactory<AppDbContext> contextFactory, 
         a.AliquotaTributosSimples = aliquotaTributos;
         a.InformadaEm = DateTime.Now;
         a.InformadaPor = usuario;
+        Auditoria.Registrar(ctx, AcaoAuditoriaNfse.AliquotaInformada, usuario,
+            $"Alíquota de {mes:00}/{ano}: ISS {aliquotaIss.ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}%, " +
+            $"tributos {aliquotaTributos.ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}%.",
+            emissorId: emissorId);
         await ctx.SaveChangesAsync();
     }
 

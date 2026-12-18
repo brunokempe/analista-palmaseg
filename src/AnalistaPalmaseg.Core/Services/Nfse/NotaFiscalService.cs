@@ -123,8 +123,9 @@ public class NotaFiscalService(
         var emissor = await ctx.EmissoresNfse.AsNoTracking().FirstAsync(e => e.Id == p.EmissorId);
         var servico = await ctx.ServicosNfse.AsNoTracking().FirstOrDefaultAsync(s => s.Id == p.ServicoId && s.EmissorId == p.EmissorId)
             ?? throw new InvalidOperationException("Serviço não pertence ao emissor selecionado.");
-        if (!await ctx.Tomadores.AnyAsync(t => t.Id == p.TomadorId))
-            throw new InvalidOperationException("Tomador não encontrado.");
+        var tomador = await ctx.Tomadores.AsNoTracking().Where(t => t.Id == p.TomadorId)
+                          .Select(t => new { t.Nome, t.Documento }).FirstOrDefaultAsync()
+                      ?? throw new InvalidOperationException("Tomador não encontrado.");
         var aliquota = await ctx.AliquotasMensais.AsNoTracking().FirstAsync(a =>
             a.EmissorId == p.EmissorId && a.Ano == p.Competencia.Year && a.Mes == p.Competencia.Month);
 
@@ -172,6 +173,14 @@ public class NotaFiscalService(
         nota.EmitidaPor = usuario;
         nota.AtualizadoEm = DateTime.Now;
         if (nota.Id == 0) ctx.NotasFiscaisServico.Add(nota);
+        var (acao, prefixo) = notaId is not null ? (AcaoAuditoriaNfse.NotaCorrigida, "Corrigida e reenviada")
+            : substituida is not null ? (AcaoAuditoriaNfse.SubstitutaEnviada, $"Substituta da nota #{substituida.Value.Id}")
+            : (AcaoAuditoriaNfse.NotaEnviada, "Enviada para emissão");
+        Auditoria.Registrar(ctx, acao, usuario,
+            $"{prefixo}: DPS {nota.SerieDps}/{nota.NumeroDps}, {Auditoria.Moeda(nota.ValorServico)}, " +
+            $"tomador {tomador.Nome} ({Auditoria.Cnpj(tomador.Documento)}), competência {nota.Competencia:MM/yyyy}" +
+            (nota.ReferenciaExterna is null ? "." : $", origem {nota.ReferenciaExterna}."),
+            nota: nota);
         await ctx.SaveChangesAsync();
         await tx.CommitAsync();
 
@@ -405,6 +414,8 @@ public class NotaFiscalService(
         if (errosXsd.Count > 0)
             throw new InvalidOperationException("Pedido de cancelamento inválido:" + Environment.NewLine + string.Join(Environment.NewLine, errosXsd));
         evento.XmlPedido = AssinaturaXml.ParaTexto(doc);
+        Auditoria.Registrar(ctx, AcaoAuditoriaNfse.CancelamentoPedido, usuario,
+            $"Cancelamento pedido da NFS-e {nota.NumeroNfse} (motivo {codigoMotivo}: {motivo.Trim()}).", nota: nota);
         await ctx.SaveChangesAsync(ct);
 
         var resp = await sefin.RegistrarEventoAsync(nota.ChaveAcesso, evento.XmlPedido, nota.Ambiente, cert, ct);
@@ -427,6 +438,13 @@ public class NotaFiscalService(
                 evento.MensagemErro = resp.Mensagem;
                 break;
         }
+        Auditoria.Registrar(ctx,
+            evento.Status == StatusEventoNfse.Registrado ? AcaoAuditoriaNfse.NotaCancelada : AcaoAuditoriaNfse.CancelamentoRecusado,
+            usuario,
+            evento.Status == StatusEventoNfse.Registrado
+                ? $"NFS-e {nota.NumeroNfse} cancelada na Sefin."
+                : $"Cancelamento da NFS-e {nota.NumeroNfse} não registrado: {evento.CodigoErro} {evento.MensagemErro}".Trim(),
+            nota: nota);
         await ctx.SaveChangesAsync(CancellationToken.None);
         return evento;
     }

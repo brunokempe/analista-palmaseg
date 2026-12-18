@@ -122,7 +122,7 @@ public partial class NfseConfiguracaoViewModel(
         {
             var e = Clonar(Edit);
             e.Cnpj = EditCnpj;
-            var salvo = await emissorService.SalvarAsync(e);
+            var salvo = await emissorService.SalvarAsync(e, sessao.NomeUsuario);
             await CarregarAsync();
             EmissorSelecionado = Emissores.FirstOrDefault(x => x.Id == salvo.Id);
         }

@@ -461,4 +461,138 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
         Assert.Equal(0, fim.NotasEnfileiradas);
         Assert.Equal(StatusImportacaoExtrato.Emitida, (await servico.GetAsync(imp.Id))!.Status);
     }
+
+    // ── Fase 4: acessos, auditoria e pacote do contador ──────────────
+
+    private async Task<Usuario> CriarUsuarioAsync(string login, TipoAcesso tipo)
+    {
+        await using var ctx = _factory.CreateDbContext();
+        var u = new Usuario { Login = login, SenhaHash = "x", TipoAcesso = tipo };
+        ctx.Usuarios.Add(u);
+        await ctx.SaveChangesAsync();
+        return u;
+    }
+
+    [SkippableFact]
+    public async Task Auditoria_registra_quem_fez_cada_acao()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var pedido = await PrepararAsync();
+        var (notas, emissores, _) = Servicos();
+        var auditoria = new AuditoriaNfseService(_factory);
+
+        var nota = await notas.EmitirAsync(pedido, "ana");
+        await notas.ProcessarProximaAsync();
+        await notas.CancelarAsync(nota.Id, "1", "Erro no valor da comissão informada", "bia");
+
+        var daNota = await auditoria.BuscarAsync(new FiltroAuditoria(NotaId: nota.Id));
+        Assert.Equal(
+            [AcaoAuditoriaNfse.NotaCancelada, AcaoAuditoriaNfse.CancelamentoPedido, AcaoAuditoriaNfse.NotaEnviada],
+            daNota.Select(a => a.Acao));
+        Assert.Equal("ana", daNota[2].Usuario);
+        Assert.Contains("R$ 215,96", daNota[2].Descricao);
+        Assert.Contains("FULANO DE TESTE", daNota[2].Descricao);
+        Assert.All(daNota, a => Assert.Equal(pedido.EmissorId, a.EmissorId));
+
+        var doEmissor = await auditoria.BuscarAsync(new FiltroAuditoria(EmissorId: pedido.EmissorId));
+        Assert.Contains(doEmissor, a => a.Acao == AcaoAuditoriaNfse.EmissorCriado && a.Emissor == "EMPRESA TESTE");
+        Assert.Contains(doEmissor, a => a.Acao == AcaoAuditoriaNfse.CertificadoCarregado && a.Usuario == "teste");
+        Assert.Contains(doEmissor, a => a.Acao == AcaoAuditoriaNfse.AliquotaInformada && a.Descricao.Contains("ISS 2%"));
+
+        var emissor = (await emissores.GetTodosAsync()).Single(e => e.Id == pedido.EmissorId);
+        emissor.RazaoSocial = "EMPRESA TESTE RENOMEADA";
+        await emissores.SalvarAsync(emissor, "carla");
+        var alterado = Assert.Single(await auditoria.BuscarAsync(new FiltroAuditoria(Usuario: "CAR")));
+        Assert.Equal(AcaoAuditoriaNfse.EmissorAlterado, alterado.Acao);
+        Assert.Contains("RazaoSocial: EMPRESA TESTE → EMPRESA TESTE RENOMEADA", alterado.Descricao);
+
+        Assert.Equal(2, (await auditoria.BuscarAsync(new FiltroAuditoria(Usuario: "bia"))).Count);
+    }
+
+    [SkippableFact]
+    public async Task Acessos_por_cnpj_perfil_e_validade()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var pedido = await PrepararAsync();
+        var (_, emissores, _) = Servicos();
+        var outro = await emissores.SalvarAsync(new EmissorNfse
+        {
+            Cnpj = "11444777000161", RazaoSocial = "OUTRA EMPRESA TESTE", CodigoMunicipioIbge = "3548906", SerieDps = "1", ProximoNumeroDps = 1,
+        });
+        var colab = await CriarUsuarioAsync("colab", TipoAcesso.Colaborador);
+        var contador = await CriarUsuarioAsync("contador", TipoAcesso.Externo);
+        var admin = await CriarUsuarioAsync("chefe", TipoAcesso.Administrador);
+        var acessos = new AcessoNfseService(_factory);
+
+        await acessos.ConcederAsync(colab.Id, pedido.EmissorId, PerfilNfse.Emissao, null, null, "admin");
+        await acessos.ConcederAsync(contador.Id, null, PerfilNfse.Consulta, DateTime.Today, "Escritório contábil", "admin");
+
+        var pColab = await acessos.CarregarAsync(colab);
+        Assert.True(pColab.Pode(pedido.EmissorId, AcaoNfse.Emitir));
+        Assert.False(pColab.Pode(pedido.EmissorId, AcaoNfse.Cancelar));
+        Assert.False(pColab.Pode(outro.Id, AcaoNfse.Ver));
+
+        var pContador = await acessos.CarregarAsync(contador);
+        Assert.True(pContador.Pode(outro.Id, AcaoNfse.Ver));      // "todos os CNPJs" vale para os novos também
+        Assert.False(pContador.Pode(outro.Id, AcaoNfse.Emitir));
+        Assert.False((await acessos.CarregarAsync(contador, DateTime.Today.AddDays(1))).PodeEmAlgum(AcaoNfse.Ver)); // venceu
+
+        Assert.True((await acessos.CarregarAsync(admin)).Pode(outro.Id, AcaoNfse.Configurar));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            acessos.ConcederAsync(admin.Id, null, PerfilNfse.Consulta, null, null, "admin"));
+        Assert.Contains("administrador", ex.Message);
+
+        // Conceder de novo atualiza em vez de duplicar.
+        await acessos.ConcederAsync(colab.Id, pedido.EmissorId, PerfilNfse.Completo, null, null, "admin");
+        var lista = await acessos.ListarAsync();
+        Assert.Equal(2, lista.Count);
+        Assert.True((await acessos.CarregarAsync(colab)).Pode(pedido.EmissorId, AcaoNfse.Cancelar));
+        Assert.All(lista, a => Assert.Equal("", a.Usuario!.SenhaHash));
+
+        await acessos.RevogarAsync(lista.Single(a => a.UsuarioId == colab.Id).Id, "admin");
+        Assert.False((await acessos.CarregarAsync(colab)).PodeEmAlgum(AcaoNfse.Ver));
+        Assert.Equal(["colab", "contador"], (await acessos.GetMembrosAsync()).Select(u => u.Login)); // administrador fica de fora
+
+        var trilha = await new AuditoriaNfseService(_factory).BuscarAsync(new FiltroAuditoria(Usuario: "admin"));
+        Assert.Equal(4, trilha.Count(a => a.Acao is AcaoAuditoriaNfse.AcessoConcedido or AcaoAuditoriaNfse.AcessoRevogado));
+        Assert.Contains(trilha, a => a.Descricao.Contains("contador (externo) em todos os CNPJs"));
+    }
+
+    [SkippableFact]
+    public async Task Pacote_do_contador_tem_xml_pdf_eventos_e_resumo()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var pedido = await PrepararAsync();
+        var (notas, _, _) = Servicos();
+        var pacotes = new PacoteContadorService(_factory);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => pacotes.GerarAsync(pedido.EmissorId, DateTime.Today, "contador"));
+        Assert.Contains("Nenhuma nota", ex.Message);
+
+        var nota = await notas.EmitirAsync(pedido, "ana");
+        await notas.ProcessarProximaAsync();
+        await notas.EmitirAsync(pedido with { ValorServico = 100m }, "ana");
+        await notas.ProcessarProximaAsync();
+        await notas.CancelarAsync(nota.Id, "1", "Erro no valor da comissão informada", "ana");
+        await notas.EmitirAsync(pedido with { ValorServico = 50m }, "ana"); // na fila: fica de fora
+
+        var pacote = await pacotes.GerarAsync(pedido.EmissorId, DateTime.Today, "contador");
+        Assert.Equal(2, pacote.QtdeNotas);
+        Assert.Equal(0, pacote.QtdeSemXml);
+        Assert.Equal($"NFSe_{CertificadoTeste.CnpjTeste}_{DateTime.Today:yyyy-MM}.zip", pacote.NomeArquivo);
+
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(pacote.Zip));
+        var nomes = zip.Entries.Select(e => e.FullName).ToList();
+        Assert.Equal(2, nomes.Count(n => n.StartsWith("xml/")));
+        Assert.Equal(2 - pacote.QtdeSemPdf, nomes.Count(n => n.StartsWith("danfse/")));
+        Assert.Single(nomes, n => n.StartsWith("eventos/") && n.Contains("Cancelamento"));
+        using var leitor = new StreamReader(zip.GetEntry("resumo.csv")!.Open());
+        var csv = await leitor.ReadToEndAsync();
+        Assert.Contains("FULANO DE TESTE;529.982.247-25;215,96", csv);
+        Assert.Contains(";Cancelada;", csv);
+        Assert.Contains(";Autorizada;", csv);
+
+        var trilha = await new AuditoriaNfseService(_factory).BuscarAsync(new FiltroAuditoria(Acao: AcaoAuditoriaNfse.PacoteContadorGerado));
+        Assert.Equal("contador", Assert.Single(trilha).Usuario);
+    }
 }

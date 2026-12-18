@@ -1,6 +1,7 @@
 namespace AnalistaPalmaseg.Core.Models;
 
-public enum TipoAcesso { Colaborador = 0, Administrador = 1 }
+/// <summary>Externo: terceiro (ex.: contador) que só enxerga as notas fiscais dos CNPJs liberados a ele.</summary>
+public enum TipoAcesso { Colaborador = 0, Administrador = 1, Externo = 2 }
 
 public class Usuario
 {

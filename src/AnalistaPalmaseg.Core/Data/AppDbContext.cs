@@ -38,6 +38,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<EventoNfse>         EventosNfse          { get; set; }
     public DbSet<ImportacaoExtrato>  ImportacoesExtrato   { get; set; }
     public DbSet<ItemExtrato>        ItensExtrato         { get; set; }
+    public DbSet<AcessoNfse>         AcessosNfse          { get; set; }
+    public DbSet<AuditoriaNfse>      AuditoriasNfse       { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -297,6 +299,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Premio).HasColumnType("numeric(18,2)");
             e.Property(x => x.ValorComissao).HasColumnType("numeric(18,2)");
             e.Property(x => x.PercentualComissao).HasColumnType("numeric(7,4)");
+        });
+
+        modelBuilder.Entity<AcessoNfse>(e =>
+        {
+            // Um acesso por usuário e CNPJ; "todos os CNPJs" (EmissorId nulo) também só uma vez.
+            e.HasIndex(x => new { x.UsuarioId, x.EmissorId }).IsUnique().AreNullsDistinct(false);
+            e.HasOne(x => x.Usuario).WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Emissor).WithMany().HasForeignKey(x => x.EmissorId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Observacao).HasMaxLength(200);
+            e.Property(x => x.CriadoPor).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<AuditoriaNfse>(e =>
+        {
+            e.HasIndex(x => x.Quando);
+            e.HasIndex(x => new { x.EmissorId, x.Quando });
+            e.HasIndex(x => x.NotaId);
+            e.HasOne(x => x.Emissor).WithMany().HasForeignKey(x => x.EmissorId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.Nota).WithMany().HasForeignKey(x => x.NotaId).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.Usuario).HasMaxLength(100);
+            e.Property(x => x.Descricao).HasMaxLength(1000);
         });
     }
 }

@@ -129,6 +129,12 @@ public class ImportacaoExtratoService(
         importacao.AvisosLeitura = avisos.Count == 0 ? null : string.Join(Environment.NewLine, avisos);
 
         db.ImportacoesExtrato.Add(importacao);
+        Auditoria.Registrar(db, AcaoAuditoriaNfse.ExtratoImportado, usuario,
+            $"Extrato {importacao.NomeArquivo} ({importacao.SeguradoraLida ?? "seguradora não identificada"}" +
+            (importacao.NumeroExtrato is null ? "" : $", nº {importacao.NumeroExtrato}") +
+            $"): {importacao.Itens.Count} linha(s), {Auditoria.Moeda(importacao.TotalLido)}" +
+            (importacao.TotalConfere == false ? $", total impresso {Auditoria.Moeda(importacao.TotalImpresso!.Value)} não confere" : "") + ".",
+            emissorId: emissorId);
         try
         {
             await db.SaveChangesAsync(ct);
@@ -288,7 +294,7 @@ public class ImportacaoExtratoService(
         await ctx.SaveChangesAsync();
     }
 
-    public async Task DescartarAsync(int id)
+    public async Task DescartarAsync(int id, string? usuario = null)
     {
         await using var ctx = await contextFactory.CreateDbContextAsync();
         var imp = await ctx.ImportacoesExtrato.Include(i => i.Itens).FirstOrDefaultAsync(i => i.Id == id)
@@ -296,6 +302,8 @@ public class ImportacaoExtratoService(
         if (imp.Itens.Any(i => i.NotaId is not null))
             throw new InvalidOperationException("Já há notas emitidas desta importação; cancele-as na tela de notas.");
         imp.Status = StatusImportacaoExtrato.Descartada;
+        Auditoria.Registrar(ctx, AcaoAuditoriaNfse.ExtratoDescartado, usuario,
+            $"Importação #{imp.Id} ({imp.NomeArquivo}) descartada.", emissorId: imp.EmissorId);
         await ctx.SaveChangesAsync();
     }
 
@@ -426,6 +434,12 @@ public class ImportacaoExtratoService(
             imp.EmitidaEm = DateTime.Now;
             imp.EmitidaPor = usuario;
         }
+        if (enfileiradas > 0 || problemas.Count > 0)
+            Auditoria.Registrar(ctx, AcaoAuditoriaNfse.ExtratoEmitido, usuario,
+                $"Importação #{imp.Id} ({imp.NomeArquivo}): {enfileiradas} nota(s) enviada(s)" +
+                (imp.Modo == ModoEmissaoExtrato.AgrupadaNaSeguradora ? " agrupada(s) na seguradora" : " por segurado") +
+                (problemas.Count > 0 ? $", {problemas.Count} linha(s) de fora" : "") + ".",
+                emissorId: imp.EmissorId);
         await ctx.SaveChangesAsync();
         await tx.CommitAsync();
         return new ResultadoEmissaoLote(enfileiradas, problemas);

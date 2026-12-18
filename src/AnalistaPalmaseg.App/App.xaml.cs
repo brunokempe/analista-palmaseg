@@ -65,6 +65,9 @@ public partial class App : Application
                 services.AddTransient<ConsultaNfseService>();
                 services.AddSingleton<IExtratorExtrato, ExtratorExtratoClaude>();
                 services.AddTransient<ImportacaoExtratoService>();
+                services.AddTransient<AcessoNfseService>();
+                services.AddTransient<AuditoriaNfseService>();
+                services.AddTransient<PacoteContadorService>();
                 services.AddHostedService<NfseFilaWorker>();
 
                 services.AddTransient<DatabaseInitializer>();
