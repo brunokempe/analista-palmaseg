@@ -735,4 +735,41 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
         Assert.Equal(StatusEntregaWebhook.Entregue, linha.Aviso);
         Assert.Equal(2, linha.Avisos);
     }
+
+    [SkippableFact]
+    public async Task Api_http_autentica_emite_e_publica_openapi()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var pedido = await PrepararAsync();
+        var segredo = (await new ChaveApiNfseService(_factory).CriarAsync(pedido.EmissorId, "Sistema X", false, "admin")).Segredo;
+
+        await using var fabrica = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>().WithWebHostBuilder(b => b
+            .UseSetting("ConnectionStrings:Default", _conn)
+            .UseSetting("Nfse:ChaveMestra", ChaveFixa)
+            .UseSetting("Nfse:ProcessarFila", "false"));
+        var http = fabrica.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/v1/emissor")).StatusCode);
+
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", segredo);
+        var emissor = await http.GetStringAsync("/v1/emissor");
+        Assert.Contains(CertificadoTeste.CnpjTeste, emissor);
+        Assert.Contains("\"servicos\"", emissor);
+
+        var corpo = """{"referencia":"HTTP-1","tomador":{"documento":"52998224725","nome":"FULANO DE TESTE"},"valor":80.10,"descricao":"Comissão"}""";
+        var resp = await http.PostAsync("/v1/notas", new StringContent(corpo, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Accepted, resp.StatusCode);
+        var nota = System.Text.Json.JsonSerializer.Deserialize<NotaApi>(await resp.Content.ReadAsStringAsync(), JsonApi.Opcoes)!;
+        Assert.Equal("na_fila", nota.Situacao);
+
+        var de_novo = await http.PostAsync("/v1/notas", new StringContent(corpo, Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, de_novo.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"/v1/notas/{nota.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/v1/notas/999999")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await http.GetAsync($"/v1/notas/{nota.Id}/danfse")).StatusCode);
+
+        var openapi = await http.GetStringAsync("/openapi/v1.json");
+        Assert.Contains("/v1/notas/{id}/cancelamento", openapi);
+        Assert.Contains("bearer", openapi);
+    }
 }
