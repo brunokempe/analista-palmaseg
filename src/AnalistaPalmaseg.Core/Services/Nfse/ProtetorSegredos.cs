@@ -29,6 +29,9 @@ public class NfseOptions
 
     /// <summary>Modelo usado na leitura de extratos.</summary>
     public string ModeloExtrato { get; set; } = "claude-opus-5-5";
+
+    /// <summary>Modelo do assistente de NFS-e (consultas e rascunhos de nota em linguagem natural).</summary>
+    public string ModeloAssistente { get; set; } = "claude-opus-5-5";
 }
 
 /// <summary>Cifra segredos (certificado, senha) com AES-256-GCM e a chave mestra da configuração.</summary>
