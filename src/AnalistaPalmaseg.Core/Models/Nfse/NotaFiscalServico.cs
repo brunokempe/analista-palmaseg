@@ -71,6 +71,14 @@ public class NotaFiscalServico
     // Vínculos futuros (importação de extrato, apólice)
     public string? ReferenciaExterna { get; set; }
 
+    // Recebimento (conciliação financeira): o dinheiro da nota caiu na conta?
+    public DateTime? RecebidoEm { get; set; }
+    public decimal? ValorRecebido { get; set; }
+    /// <summary>"Manual" ou "OFX" (lançamento do extrato bancário).</summary>
+    public string? RecebimentoOrigem { get; set; }
+    public string? RecebimentoObservacao { get; set; }
+    public string? RecebimentoPor { get; set; }
+
     public string? EmitidaPor { get; set; }
     public DateTime CriadoEm { get; set; } = DateTime.Now;
     public DateTime? AtualizadoEm { get; set; }

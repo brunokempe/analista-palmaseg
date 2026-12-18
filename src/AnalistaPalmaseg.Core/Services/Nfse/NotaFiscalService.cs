@@ -46,6 +46,8 @@ public class NotaFiscalService(
             NotaSubstituidaId = n.NotaSubstituidaId, CodigoMotivoSubstituicao = n.CodigoMotivoSubstituicao,
             MotivoSubstituicao = n.MotivoSubstituicao, ReferenciaExterna = n.ReferenciaExterna,
             EmitidaPor = n.EmitidaPor, CriadoEm = n.CriadoEm, AtualizadoEm = n.AtualizadoEm,
+            RecebidoEm = n.RecebidoEm, ValorRecebido = n.ValorRecebido, RecebimentoOrigem = n.RecebimentoOrigem,
+            RecebimentoObservacao = n.RecebimentoObservacao, RecebimentoPor = n.RecebimentoPor,
         };
 
     // ── Consulta ──────────────────────────────────────────────────────

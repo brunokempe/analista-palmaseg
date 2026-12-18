@@ -44,6 +44,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PedidoApiNfse>      PedidosApiNfse       { get; set; }
     public DbSet<WebhookNfse>        WebhooksNfse         { get; set; }
     public DbSet<EntregaWebhookNfse> EntregasWebhookNfse  { get; set; }
+    public DbSet<ImportacaoOfx>      ImportacoesOfx       { get; set; }
+    public DbSet<LancamentoBancario> LancamentosBancarios { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -275,6 +277,37 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 e.Property(p).HasColumnType("numeric(18,2)");
             e.Property(x => x.AliquotaIss).HasColumnType("numeric(7,4)");
             e.Property(x => x.AliquotaTributos).HasColumnType("numeric(7,4)");
+            e.Property(x => x.ValorRecebido).HasColumnType("numeric(18,2)");
+            e.Property(x => x.RecebimentoOrigem).HasMaxLength(20);
+            e.Property(x => x.RecebimentoObservacao).HasMaxLength(500);
+            e.Property(x => x.RecebimentoPor).HasMaxLength(100);
+            e.HasIndex(x => new { x.EmissorId, x.Status, x.RecebidoEm });
+        });
+
+        modelBuilder.Entity<ImportacaoOfx>(e =>
+        {
+            e.HasIndex(x => new { x.EmissorId, x.HashArquivo }).IsUnique();
+            e.HasOne(x => x.Emissor).WithMany().HasForeignKey(x => x.EmissorId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.NomeArquivo).HasMaxLength(260);
+            e.Property(x => x.HashArquivo).HasMaxLength(64);
+            e.Property(x => x.Banco).HasMaxLength(20);
+            e.Property(x => x.Conta).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<LancamentoBancario>(e =>
+        {
+            // O mesmo lançamento pode vir em dois extratos com períodos sobrepostos.
+            e.HasIndex(x => new { x.EmissorId, x.Conta, x.FitId }).IsUnique().AreNullsDistinct(false);
+            e.HasIndex(x => new { x.EmissorId, x.Situacao, x.Data });
+            e.HasIndex(x => x.NotaId);
+            e.HasOne(x => x.Importacao).WithMany().HasForeignKey(x => x.ImportacaoId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Nota).WithMany().HasForeignKey(x => x.NotaId).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.Conta).HasMaxLength(40);
+            e.Property(x => x.FitId).HasMaxLength(100);
+            e.Property(x => x.Valor).HasColumnType("numeric(18,2)");
+            e.Property(x => x.Descricao).HasMaxLength(500);
+            e.Property(x => x.Documento).HasMaxLength(60);
+            e.Property(x => x.ConciliadoPor).HasMaxLength(100);
         });
 
         modelBuilder.Entity<EventoNfse>(e =>

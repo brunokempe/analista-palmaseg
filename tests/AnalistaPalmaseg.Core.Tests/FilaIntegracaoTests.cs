@@ -772,4 +772,76 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
         Assert.Contains("/v1/notas/{id}/cancelamento", openapi);
         Assert.Contains("bearer", openapi);
     }
+
+    // ── Fase 6: recebimento e conciliação ─────────────────────────────
+
+    [SkippableFact]
+    public async Task Recebimento_manual_pendencias_e_conciliacao_ofx()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var pedido = await PrepararAsync();
+        var (notas, _, cadastro) = Servicos();
+        var ciclano = await cadastro.SalvarTomadorAsync(new Tomador { Documento = "11444777000161", Nome = "SEGURADORA MODELO S.A." });
+
+        // a: valor único → casa sozinho. b e c: mesmo valor, o nome no extrato decide. d: sem crédito. e: marcada à mão.
+        var a = await notas.EmitirAsync(pedido with { ValorServico = 310.40m }, "teste");
+        var b = await notas.EmitirAsync(pedido with { ValorServico = 100m }, "teste");
+        var c = await notas.EmitirAsync(pedido with { ValorServico = 100m, TomadorId = ciclano.Id }, "teste");
+        var d = await notas.EmitirAsync(pedido with { ValorServico = 55m }, "teste");
+        var e = await notas.EmitirAsync(pedido with { ValorServico = 77m }, "teste");
+        while (await notas.ProcessarProximaAsync()) { }
+
+        var rec = new RecebimentoNfseService(_factory);
+        Assert.Equal(5, (await rec.PendenciasAsync(new FiltroPendencias(pedido.EmissorId))).Count);
+        await rec.MarcarRecebidaAsync(e.Id, DateTime.Today, 77m, "PIX conferido no app do banco", "teste");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => rec.MarcarRecebidaAsync(e.Id, DateTime.Today, 77m, null, "teste"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => rec.MarcarRecebidaAsync(d.Id, DateTime.Today.AddDays(1), 55m, null, "teste"));
+
+        var hoje = DateTime.Today.ToString("yyyyMMdd");
+        var ofx = OfxTests.Sgml(
+            ("T1", hoje, "310.40", "TED RECEBIDA FULANO"),
+            ("T2", hoje, "100.00", "TED SEGURADORA MODELO"),
+            ("T3", hoje, "100.00", "PIX RECEBIDO 52998224725"),
+            ("T4", hoje, "999.99", "TRANSF ENTRE CONTAS"),
+            ("T5", hoje, "-20.00", "TARIFA"));
+        var r = await rec.ImportarOfxAsync(pedido.EmissorId, "extrato.ofx", ofx, "teste");
+        Assert.Equal(5, r.Lidos);
+        Assert.Equal(1, r.Debitos);
+        Assert.Equal(4, r.Novos);
+        Assert.Equal(3, r.Conciliados);
+        Assert.Equal(1, r.Pendentes);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => rec.ImportarOfxAsync(pedido.EmissorId, "extrato.ofx", ofx, "teste"));
+
+        await using (var ctx = _factory.CreateDbContext())
+        {
+            var lanc = await ctx.LancamentosBancarios.ToDictionaryAsync(l => l.FitId);
+            Assert.Equal(a.Id, lanc["T1"].NotaId);
+            Assert.Equal(c.Id, lanc["T2"].NotaId);   // nome "MODELO" na descrição
+            Assert.Equal(b.Id, lanc["T3"].NotaId);   // CPF na descrição
+            Assert.Equal(SituacaoLancamento.Pendente, lanc["T4"].Situacao);
+            Assert.Equal(RecebimentoNfseService.OrigemOfx, (await ctx.NotasFiscaisServico.FindAsync(a.Id))!.RecebimentoOrigem);
+        }
+
+        // Extrato sobreposto (outro arquivo com T1 de novo + um crédito novo): não duplica.
+        var ofx2 = OfxTests.Sgml(("T1", hoje, "310.40", "TED RECEBIDA FULANO"), ("T6", hoje, "54.00", "PIX FULANO"));
+        var r2 = await rec.ImportarOfxAsync(pedido.EmissorId, "extrato2.ofx", ofx2, "teste");
+        Assert.Equal(1, r2.Novos);
+        Assert.Equal(1, r2.JaImportados);
+        Assert.Equal(0, r2.Conciliados);
+
+        // Valor diferente: aparece como sugestão e o usuário vincula.
+        long t6;
+        await using (var ctx = _factory.CreateDbContext()) t6 = (await ctx.LancamentosBancarios.FirstAsync(l => l.FitId == "T6")).Id;
+        var sugestoes = await rec.SugestoesAsync(t6);
+        Assert.Equal(d.Id, sugestoes[0].Nota.Id);
+        await rec.VincularAsync(t6, d.Id, "teste");
+        Assert.Empty(await rec.PendenciasAsync(new FiltroPendencias(pedido.EmissorId)));
+
+        // Desfazer solta o lançamento.
+        await rec.DesfazerAsync(d.Id, "teste");
+        var pend = Assert.Single(await rec.PendenciasAsync(new FiltroPendencias(pedido.EmissorId)));
+        Assert.Equal(d.Id, pend.NotaId);
+        Assert.Equal(2, (await rec.GetLancamentosAsync(pedido.EmissorId, SituacaoLancamento.Pendente, null, null)).Count);
+        Assert.Equal(1, RecebimentoNfseService.Resumir([pend]).PorFaixa[0].Quantidade);
+    }
 }

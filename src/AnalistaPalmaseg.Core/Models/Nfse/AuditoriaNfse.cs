@@ -27,6 +27,10 @@ public enum AcaoAuditoriaNfse
     ChaveApiRevogada = 51,
     WebhookSalvo = 52,
     WebhookExcluido = 53,
+
+    RecebimentoMarcado = 60,
+    RecebimentoDesfeito = 61,
+    ExtratoBancarioImportado = 62,
 }
 
 /// <summary>

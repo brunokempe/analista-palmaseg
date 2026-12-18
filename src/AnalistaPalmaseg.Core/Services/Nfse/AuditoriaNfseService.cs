@@ -59,6 +59,9 @@ public static class Auditoria
         AcaoAuditoriaNfse.ChaveApiRevogada => "Chave de API revogada",
         AcaoAuditoriaNfse.WebhookSalvo => "Webhook salvo",
         AcaoAuditoriaNfse.WebhookExcluido => "Webhook excluído",
+        AcaoAuditoriaNfse.RecebimentoMarcado => "Recebimento marcado",
+        AcaoAuditoriaNfse.RecebimentoDesfeito => "Recebimento desfeito",
+        AcaoAuditoriaNfse.ExtratoBancarioImportado => "Extrato bancário importado",
         _ => acao.ToString(),
     };
 }
