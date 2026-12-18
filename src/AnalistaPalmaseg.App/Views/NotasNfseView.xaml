@@ -92,6 +92,14 @@
         <!-- Totais -->
         <DockPanel Grid.Row="2" Margin="0,0,0,8">
             <controls:ExportarExcelButton DockPanel.Dock="Right" GridName="NotasGrid" Titulo="Notas fiscais"/>
+            <Button DockPanel.Dock="Right" Command="{Binding PacoteContadorCommand}" Height="30" Margin="0,0,8,0" Padding="10,0"
+                    FontSize="11" Style="{StaticResource MaterialDesignOutlinedButton}"
+                    ToolTip="ZIP com os XMLs, DANFSe, eventos e um resumo.csv das notas do emissor no mês de 'até' (ou do mês atual).">
+                <StackPanel Orientation="Horizontal">
+                    <materialDesign:PackIcon Kind="FolderZipOutline" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="PACOTE DO CONTADOR" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
             <TextBlock VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}">
                 <Run Text="{Binding Resumo, Mode=OneWay}"/>
                 <Run Text="  ·  Autorizado:"/>
@@ -289,6 +297,25 @@
                                             </TextBlock>
                                             <TextBlock Text="{Binding Motivo}" FontSize="11" TextWrapping="Wrap"/>
                                             <TextBlock Text="{Binding Erro}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="Quem fez" Style="{StaticResource Rotulo}" Margin="0,12,0,4"/>
+                        <ItemsControl ItemsSource="{Binding Historico}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="0,0,0,1" Padding="0,6">
+                                        <StackPanel>
+                                            <TextBlock FontSize="12" FontWeight="SemiBold">
+                                                <Run Text="{Binding AcaoTexto, Mode=OneWay}"/>
+                                                <Run Text="{Binding Usuario, Mode=OneWay, StringFormat=· {0}, TargetNullValue=''}"/>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Quando, StringFormat=dd/MM/yyyy HH:mm:ss}" FontSize="11"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"/>
+                                            <TextBlock Text="{Binding Descricao}" FontSize="11" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>

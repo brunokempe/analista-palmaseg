@@ -114,6 +114,8 @@ public partial class App : Application
                 services.AddTransient<EmitirNotaViewModel>();
                 services.AddTransient<NotasNfseViewModel>();
                 services.AddTransient<ImportarExtratoViewModel>();
+                services.AddTransient<AcessosNfseViewModel>();
+                services.AddTransient<AuditoriaNfseViewModel>();
                 services.AddTransient<PainelNfseViewModel>();
                 services.AddTransient<NfseConfiguracaoViewModel>();
                 services.AddTransient<DistribuicaoProdutorViewModel>();
@@ -135,12 +137,32 @@ public partial class App : Application
             return;
         }
 
+        // Permissões nas notas fiscais (colaboradores e externos; administrador já pode tudo).
+        var sessao = _host.Services.GetRequiredService<SessaoService>();
+        if (!sessao.IsAdmin)
+            sessao.Nfse = await _host.Services.GetRequiredService<AcessoNfseService>().CarregarAsync(sessao.UsuarioAtual);
+        if (sessao.IsExterno && !sessao.Nfse.PodeEmAlgum(AcaoNfse.Ver))
+        {
+            MessageBox.Show("Seu acesso às notas fiscais não está liberado ou venceu. Fale com o administrador da corretora.",
+                "Acesso", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+
         var mainWindow = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = mainWindow;
 
         RegisterDataTemplates();
 
         var mainVm = (MainViewModel)mainWindow.DataContext;
+        if (sessao.IsExterno)
+        {
+            // Terceiro não carrega nada da carteira da corretora.
+            await mainVm.IniciarComoExternoAsync();
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
+            mainWindow.Show();
+            return;
+        }
         await mainVm.InicioVm.CarregarAsync();
         await mainVm.DashboardVm.CarregarAsync();
         await mainVm.RenovacoesVm.CarregarAsync();

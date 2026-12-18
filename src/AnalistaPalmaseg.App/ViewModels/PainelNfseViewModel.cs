@@ -104,9 +104,14 @@ public partial class PainelNfseViewModel : ObservableObject
     {
         if (Emissores.Count == 0)
         {
-            Emissores.Add(new(null, "Todos os emissores"));
-            foreach (var e in await _emissorService.GetTodosAsync(somenteAtivos: true))
+            if (_sessao.Nfse.VeTodos) Emissores.Add(new(null, "Todos os emissores"));
+            foreach (var e in _sessao.Nfse.Filtrar(await _emissorService.GetTodosAsync(somenteAtivos: true), AcaoNfse.Ver))
                 Emissores.Add(new(e.Id, e.RazaoSocial));
+            if (!_sessao.Nfse.VeTodos && EmissorId is null && Emissores.Count > 0)
+            {
+                EmissorId = Emissores[0].Key; // dispara a atualização
+                return;
+            }
         }
         await AtualizarAsync();
     }
@@ -120,6 +125,7 @@ public partial class PainelNfseViewModel : ObservableObject
     [RelayCommand]
     private async Task AtualizarAsync()
     {
+        if (!_sessao.Nfse.VeTodos && (EmissorId is not { } e || !_sessao.Nfse.Pode(e, AcaoNfse.Ver))) return;
         IsLoading = true;
         try
         {

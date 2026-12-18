@@ -19,7 +19,8 @@ public partial class GerenciarUsuariosViewModel : ObservableObject
     [ObservableProperty] private TipoAcesso _novoTipo = TipoAcesso.Colaborador;
 
     public string NovaSenha { get; set; } = string.Empty;
-    public TipoAcesso[] TiposAcesso { get; } = [TipoAcesso.Colaborador, TipoAcesso.Administrador];
+    /// <summary>Externo: terceiro (ex.: contador) que só vê as notas fiscais liberadas em Configuração › Acessos.</summary>
+    public TipoAcesso[] TiposAcesso { get; } = [TipoAcesso.Colaborador, TipoAcesso.Administrador, TipoAcesso.Externo];
 
     public GerenciarUsuariosViewModel(UsuarioService usuarioService, SessaoService sessao)
     {

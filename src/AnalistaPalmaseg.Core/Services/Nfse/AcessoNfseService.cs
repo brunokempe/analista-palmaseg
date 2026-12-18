@@ -47,6 +47,9 @@ public sealed class PermissoesNfse
 
     public bool IsAdmin => _admin;
 
+    /// <summary>Vê todos os CNPJs (administrador ou acesso a "todos"): pode filtrar por "Todos os emissores".</summary>
+    public bool VeTodos => _admin || _todos is not null;
+
     /// <summary>Perfil no CNPJ: o maior entre o acesso a "todos" e o acesso ao próprio CNPJ.</summary>
     public PerfilNfse? PerfilEm(int emissorId)
     {

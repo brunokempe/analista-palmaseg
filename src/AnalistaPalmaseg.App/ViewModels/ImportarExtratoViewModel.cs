@@ -122,7 +122,8 @@ public partial class ImportarExtratoViewModel(
         {
             var atual = EmissorSelecionado?.Id;
             Emissores.Clear();
-            foreach (var e in await emissorService.GetTodosAsync(somenteAtivos: true)) Emissores.Add(e);
+            foreach (var e in sessao.Nfse.Filtrar(await emissorService.GetTodosAsync(somenteAtivos: true), AcaoNfse.Emitir))
+                Emissores.Add(e);
             EmissorSelecionado = Emissores.FirstOrDefault(e => e.Id == atual) ?? Emissores.FirstOrDefault();
 
             var seguradoras = await importacaoService.GetSeguradorasAsync();
@@ -149,7 +150,9 @@ public partial class ImportarExtratoViewModel(
     private async Task CarregarHistoricoAsync()
     {
         var sel = HistoricoSelecionado?.Id ?? Importacao?.Id;
-        var lista = await importacaoService.GetHistoricoAsync(EmissorSelecionado?.Id);
+        var lista = EmissorSelecionado is null && !sessao.Nfse.IsAdmin
+            ? []
+            : await importacaoService.GetHistoricoAsync(EmissorSelecionado?.Id);
         Historico.Clear();
         foreach (var h in lista) Historico.Add(h);
         HistoricoSelecionado = Historico.FirstOrDefault(h => h.Id == sel);
@@ -212,6 +215,8 @@ public partial class ImportarExtratoViewModel(
         };
         if (dlg.ShowDialog() != true) return;
 
+        try { sessao.Nfse.Exigir(EmissorSelecionado.Id, AcaoNfse.Emitir); }
+        catch (Exception ex) { NotaAcoes.Aviso(ex.Message); return; }
         IsLoading = true;
         Progresso = "Lendo o extrato com IA. Pode levar até alguns minutos em extratos grandes…";
         try
@@ -270,6 +275,7 @@ public partial class ImportarExtratoViewModel(
         IsLoading = true;
         try
         {
+            sessao.Nfse.Exigir(Importacao.EmissorId, AcaoNfse.Emitir);
             await SalvarInternoAsync();
             var r = await importacaoService.EmitirAsync(Importacao.Id, ServicoSelecionado.Id, sessao.NomeUsuario);
             var msg = $"{r.NotasEnfileiradas} nota(s) enviada(s) para a fila. Acompanhe em Notas fiscais › Notas.";

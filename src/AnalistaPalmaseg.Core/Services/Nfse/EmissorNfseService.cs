@@ -69,7 +69,7 @@ public class EmissorNfseService(IDbContextFactory<AppDbContext> contextFactory, 
             emissor.Certificado = null;
             ctx.EmissoresNfse.Add(emissor);
             Auditoria.Registrar(ctx, AcaoAuditoriaNfse.EmissorCriado, usuario,
-                $"Emissor cadastrado: {emissor.RazaoSocial} ({Auditoria.Cnpj(emissor.Cnpj)}), ambiente {emissor.Ambiente}.", emissor: emissor);
+                $"Emissor cadastrado: {emissor.RazaoSocial} ({Auditoria.Cnpj(emissor.Cnpj)}), ambiente de {(emissor.Ambiente == AmbienteNfse.Producao ? "produção" : "homologação")}.", emissor: emissor);
         }
         else
         {

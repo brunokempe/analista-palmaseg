@@ -15,6 +15,8 @@ public partial class NotasNfseViewModel(
     EmissorNfseService emissorService,
     ConsultaNfseService consultaService,
     NotaFiscalService notaService,
+    AuditoriaNfseService auditoriaService,
+    PacoteContadorService pacoteService,
     SessaoService sessao) : ObservableObject
 {
     /// <summary>Abre "Emitir nota" em modo correção (definido pelo MainViewModel).</summary>
@@ -39,6 +41,8 @@ public partial class NotasNfseViewModel(
     public ObservableCollection<KeyValuePair<int?, string>> Emissores { get; } = [];
     public ObservableCollection<NotaItemVm> Notas { get; } = [];
     public ObservableCollection<EventoItemVm> Eventos { get; } = [];
+    /// <summary>Quem fez o quê nesta nota (auditoria).</summary>
+    public ObservableCollection<LinhaAuditoria> Historico { get; } = [];
 
     // Filtros
     [ObservableProperty] private int? _emissorId;
@@ -62,9 +66,9 @@ public partial class NotasNfseViewModel(
     [ObservableProperty] private NotaItemVm? _notaSelecionada;
 
     public bool TemDetalhe => Detalhe is not null;
-    public bool PodeCancelar => Detalhe?.Status == StatusNota.Autorizada;
-    public bool PodeSubstituir => Detalhe?.Status == StatusNota.Autorizada;
-    public bool PodeCorrigir => Detalhe?.Status is StatusNota.Rejeitada or StatusNota.Erro;
+    public bool PodeCancelar => Detalhe is { Status: StatusNota.Autorizada } d && sessao.Nfse.Pode(d.EmissorId, AcaoNfse.Cancelar);
+    public bool PodeSubstituir => PodeCancelar;
+    public bool PodeCorrigir => Detalhe is { Status: StatusNota.Rejeitada or StatusNota.Erro } d && sessao.Nfse.Pode(d.EmissorId, AcaoNfse.Emitir);
     public bool TemDocumentos => Detalhe?.ChaveAcesso is not null;
     public string StatusDetalhe => Detalhe is null ? "" : NotaAcoes.TextoStatus(Detalhe);
 
@@ -84,9 +88,11 @@ public partial class NotasNfseViewModel(
     {
         if (Emissores.Count == 0)
         {
-            Emissores.Add(new(null, "Todos os emissores"));
-            foreach (var e in await emissorService.GetTodosAsync(somenteAtivos: false))
+            // Quem só tem acesso a alguns CNPJs escolhe um de cada vez (não há "Todos").
+            if (sessao.Nfse.VeTodos) Emissores.Add(new(null, "Todos os emissores"));
+            foreach (var e in sessao.Nfse.Filtrar(await emissorService.GetTodosAsync(somenteAtivos: false), AcaoNfse.Ver))
                 Emissores.Add(new(e.Id, e.RazaoSocial));
+            EmissorId ??= sessao.Nfse.VeTodos ? null : Emissores.FirstOrDefault().Key;
         }
         await BuscarAsync();
     }
@@ -116,6 +122,13 @@ public partial class NotasNfseViewModel(
     [RelayCommand]
     private async Task BuscarAsync()
     {
+        if (!sessao.Nfse.VeTodos && (EmissorId is not { } e || !sessao.Nfse.Pode(e, AcaoNfse.Ver)))
+        {
+            Notas.Clear();
+            Detalhe = null;
+            Resumo = Emissores.Count == 0 ? "Você não tem acesso às notas de nenhum CNPJ." : "Escolha o emissor.";
+            return;
+        }
         IsLoading = true;
         try
         {
@@ -144,7 +157,7 @@ public partial class NotasNfseViewModel(
     [RelayCommand]
     private async Task LimparFiltrosAsync()
     {
-        EmissorId = null;
+        EmissorId = sessao.Nfse.VeTodos ? null : Emissores.FirstOrDefault().Key;
         CompetenciaDe = null;
         CompetenciaAte = null;
         Situacao = SituacoesPadrao[0];
@@ -163,7 +176,12 @@ public partial class NotasNfseViewModel(
         try
         {
             var nota = await notaService.GetAsync(id);
+            if (nota is not null && !sessao.Nfse.Pode(nota.EmissorId, AcaoNfse.Ver)) nota = null;
             Eventos.Clear();
+            Historico.Clear();
+            if (nota is not null)
+                foreach (var h in await auditoriaService.BuscarAsync(new FiltroAuditoria(NotaId: nota.Id, Limite: 50)))
+                    Historico.Add(h);
             if (nota is not null)
                 foreach (var e in nota.Eventos.OrderByDescending(e => e.CriadoEm))
                     Eventos.Add(new EventoItemVm(
@@ -221,10 +239,43 @@ public partial class NotasNfseViewModel(
         if (Detalhe is null || !PodeCancelar) return;
         try
         {
+            sessao.Nfse.Exigir(Detalhe.EmissorId, AcaoNfse.Cancelar);
             if (await NotaAcoes.CancelarAsync(notaService, Detalhe, sessao.NomeUsuario)) await BuscarAsync();
             await CarregarDetalheAsync(Detalhe.Id);
         }
         catch (Exception ex) { NotaAcoes.Aviso(ex.Message); }
+    }
+
+    /// <summary>Pacote do mês para o contador: XMLs, DANFSe, eventos e resumo.csv.</summary>
+    [RelayCommand]
+    private async Task PacoteContadorAsync()
+    {
+        if (EmissorId is not { } emissorId)
+        {
+            NotaAcoes.Aviso("Escolha o emissor para gerar o pacote do contador.");
+            return;
+        }
+        var competencia = CompetenciaAte ?? CompetenciaDe ?? DateTime.Today;
+        IsLoading = true;
+        try
+        {
+            sessao.Nfse.Exigir(emissorId, AcaoNfse.Ver);
+            var pacote = await pacoteService.GerarAsync(emissorId, competencia, sessao.NomeUsuario);
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = $"Pacote do contador — {competencia:MM/yyyy}",
+                FileName = pacote.NomeArquivo,
+                Filter = "Arquivo ZIP (*.zip)|*.zip",
+            };
+            if (dlg.ShowDialog() != true) return;
+            await System.IO.File.WriteAllBytesAsync(dlg.FileName, pacote.Zip);
+            var msg = $"{pacote.QtdeNotas} nota(s) de {competencia:MM/yyyy} salvas em {System.IO.Path.GetFileName(dlg.FileName)}.";
+            if (pacote.QtdeSemPdf > 0)
+                msg += $"\n\n{pacote.QtdeSemPdf} nota(s) ainda sem DANFSe guardado: abra o PDF da nota uma vez para baixá-lo e gere o pacote de novo.";
+            System.Windows.MessageBox.Show(msg, "Pacote do contador", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+        }
+        catch (Exception ex) { NotaAcoes.Aviso(ex.Message); }
+        finally { IsLoading = false; }
     }
 
     [RelayCommand]

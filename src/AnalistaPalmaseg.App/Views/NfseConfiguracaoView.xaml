@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:controls="clr-namespace:AnalistaPalmaseg.App.Controls"
              Background="{StaticResource PageBgBrush}">
 
     <UserControl.Resources>
@@ -48,6 +49,8 @@
             <ProgressBar IsIndeterminate="True" Width="80" Height="3" Margin="16,0,0,0" VerticalAlignment="Center"
                          Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}"
                          Style="{StaticResource MaterialDesignLinearProgressBar}" Foreground="{StaticResource PrimaryBrush}"/>
+            <TextBlock Text="{Binding LimiteTexto}" Margin="24,0,0,0" VerticalAlignment="Center" FontSize="12"
+                       Foreground="{StaticResource TextSecondaryBrush}"/>
         </StackPanel>
 
         <TabControl Grid.Row="1" Style="{StaticResource MaterialDesignTabControl}">
@@ -414,6 +417,127 @@
                         </materialDesign:Card>
                     </ScrollViewer>
                 </Grid>
+            </TabItem>
+
+            <!-- ══ Acessos ══ -->
+            <TabItem Header="Acessos">
+                <Grid Margin="0,12,0,0" DataContext="{Binding Acessos}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="400"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Grid.Column="0" Margin="0,0,12,0">
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Resumo}" FontSize="12" Margin="0,0,0,8"
+                                   Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        <materialDesign:Card UniformCornerRadius="8">
+                            <DataGrid ItemsSource="{Binding Acessos}" SelectedItem="{Binding Selecionado}" Style="{StaticResource Grade}">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow" BasedOn="{StaticResource MaterialDesignDataGridRow}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Vencido}" Value="True">
+                                                <Setter Property="Foreground" Value="#9CA3AF"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.RowStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Usuário" Binding="{Binding Usuario}" Width="120"/>
+                                    <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="100"/>
+                                    <DataGridTextColumn Header="CNPJ" Binding="{Binding Emissor}" Width="*"/>
+                                    <DataGridTextColumn Header="Perfil" Binding="{Binding Perfil}" Width="250"/>
+                                    <DataGridTextColumn Header="Validade" Binding="{Binding Validade}" Width="140"/>
+                                    <DataGridTextColumn Header="Observação" Binding="{Binding Observacao}" Width="160"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </materialDesign:Card>
+                    </DockPanel>
+
+                    <materialDesign:Card Grid.Column="1" UniformCornerRadius="8" Padding="16" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="Conceder ou alterar acesso" Style="{StaticResource Titulo}"/>
+                            <ComboBox ItemsSource="{Binding Membros}" DisplayMemberPath="Login" SelectedItem="{Binding Membro}"
+                                      FontSize="13" Margin="0,0,0,12"
+                                      materialDesign:HintAssist.Hint="Usuário (colaborador ou externo)" materialDesign:HintAssist.IsFloating="True"
+                                      Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                            <ComboBox ItemsSource="{Binding Emissores}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                      SelectedValue="{Binding EmissorId}" FontSize="13" Margin="0,0,0,12"
+                                      materialDesign:HintAssist.Hint="CNPJ" materialDesign:HintAssist.IsFloating="True"
+                                      Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                            <ComboBox ItemsSource="{Binding Perfis}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                      SelectedValue="{Binding Perfil}" FontSize="13" Margin="0,0,0,12"
+                                      materialDesign:HintAssist.Hint="Perfil" materialDesign:HintAssist.IsFloating="True"
+                                      Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                            <DatePicker SelectedDate="{Binding ValidoAte}" FontSize="13" Margin="0,0,0,12"
+                                        materialDesign:HintAssist.Hint="Válido até (vazio = sem prazo)" materialDesign:HintAssist.IsFloating="True"
+                                        Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
+                            <TextBox Text="{Binding Observacao}" MaxLength="200" Style="{StaticResource Campo}"
+                                     materialDesign:HintAssist.Hint="Observação (ex.: escritório contábil)"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="SALVAR ACESSO" Command="{Binding ConcederCommand}"
+                                        Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White"
+                                        Background="{StaticResource PrimaryBrush}" Margin="0,0,8,0"/>
+                                <Button Content="NOVO" Command="{Binding NovoCommand}"
+                                        Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"/>
+                                <Button Content="REVOGAR" Command="{Binding RevogarCommand}"
+                                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                                        Foreground="#EF4444" BorderBrush="#EF4444"/>
+                            </StackPanel>
+                            <TextBlock FontSize="11" TextWrapping="Wrap" Margin="0,16,0,0" Foreground="{StaticResource TextSecondaryBrush}"
+                                       Text="Consulta: ver notas, baixar XML/DANFSe e gerar o pacote do contador. Emissão: também emitir, corrigir e importar extratos. Completo: também cancelar e substituir. Administradores podem tudo. Para liberar um contador, crie um usuário do tipo Externo em Administração › Usuários: ele só verá as notas fiscais."/>
+                        </StackPanel>
+                    </materialDesign:Card>
+                </Grid>
+            </TabItem>
+
+            <!-- ══ Auditoria ══ -->
+            <TabItem Header="Auditoria">
+                <DockPanel Margin="0,12,0,0" DataContext="{Binding Auditoria}">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <ComboBox ItemsSource="{Binding Emissores}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                  SelectedValue="{Binding EmissorId}" Width="240" Margin="0,0,12,0" FontSize="13"
+                                  materialDesign:HintAssist.Hint="Emissor" materialDesign:HintAssist.IsFloating="True"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                        <DatePicker SelectedDate="{Binding De}" Width="140" Margin="0,0,12,0" FontSize="13"
+                                    materialDesign:HintAssist.Hint="De" materialDesign:HintAssist.IsFloating="True"
+                                    Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
+                        <DatePicker SelectedDate="{Binding Ate}" Width="140" Margin="0,0,12,0" FontSize="13"
+                                    materialDesign:HintAssist.Hint="Até" materialDesign:HintAssist.IsFloating="True"
+                                    Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
+                        <ComboBox ItemsSource="{Binding Acoes}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                  SelectedValue="{Binding Acao}" Width="220" Margin="0,0,12,0" FontSize="13"
+                                  materialDesign:HintAssist.Hint="Ação" materialDesign:HintAssist.IsFloating="True"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                        <TextBox Text="{Binding Usuario, UpdateSourceTrigger=PropertyChanged}" Width="160" Margin="0,0,12,0" FontSize="13"
+                                 materialDesign:HintAssist.Hint="Usuário" materialDesign:HintAssist.IsFloating="True"
+                                 Style="{StaticResource MaterialDesignOutlinedTextBox}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding BuscarCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Content="BUSCAR" Command="{Binding BuscarCommand}" Height="40"
+                                Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White" Background="{StaticResource PrimaryBrush}"/>
+                    </WrapPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <controls:ExportarExcelButton DockPanel.Dock="Right" GridName="AuditoriaGrid" Titulo="Auditoria das notas fiscais"/>
+                        <TextBlock Text="{Binding Resumo}" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                    </DockPanel>
+                    <materialDesign:Card UniformCornerRadius="8">
+                        <DataGrid x:Name="AuditoriaGrid" ItemsSource="{Binding Linhas}" Style="{StaticResource Grade}" FontSize="12"
+                                  EnableRowVirtualization="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Quando" Binding="{Binding Quando, StringFormat=dd/MM/yyyy HH:mm:ss}" Width="150"/>
+                                <DataGridTextColumn Header="Usuário" Binding="{Binding Usuario}" Width="110"/>
+                                <DataGridTextColumn Header="Ação" Binding="{Binding AcaoTexto}" Width="190"/>
+                                <DataGridTextColumn Header="Emissor" Binding="{Binding Emissor}" Width="200"/>
+                                <DataGridTextColumn Header="Descrição" Binding="{Binding Descricao}" Width="*">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </materialDesign:Card>
+                </DockPanel>
             </TabItem>
         </TabControl>
     </Grid>

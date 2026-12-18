@@ -58,6 +58,8 @@
                         </Grid>
                     </Button>
 
+                    <!-- Usuário externo (contador) não vê a carteira da corretora -->
+                    <StackPanel Visibility="{Binding MostrarGestor, Converter={StaticResource BoolToVisibilityConverter}}">
                     <!-- Início -->
                     <Button Command="{Binding NavInicioCommand}"
                             Style="{StaticResource MaterialDesignFlatButton}"
@@ -412,6 +414,9 @@
                         </Button>
                     </StackPanel>
 
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding PodeVerNfse, Converter={StaticResource BoolToVisibilityConverter}}">
                     <!-- ─ separador notas fiscais ─ -->
                     <Rectangle Height="1" Margin="16,4,16,0" Fill="#3D3F4A"/>
 
@@ -464,7 +469,7 @@
                                 </Button>
                             </Grid>
                         </Button>
-                        <Button Command="{Binding NavEmitirNotaCommand}"
+                        <Button Command="{Binding NavEmitirNotaCommand}" Visibility="{Binding PodeEmitirNfse, Converter={StaticResource BoolToVisibilityConverter}}"
                                 Style="{StaticResource MaterialDesignFlatButton}"
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                 Foreground="{StaticResource SidebarTextBrush}" Height="44" Padding="0">
@@ -510,7 +515,7 @@
                                 </Button>
                             </Grid>
                         </Button>
-                        <Button Command="{Binding NavImportarExtratoCommand}"
+                        <Button Command="{Binding NavImportarExtratoCommand}" Visibility="{Binding PodeEmitirNfse, Converter={StaticResource BoolToVisibilityConverter}}"
                                 Style="{StaticResource MaterialDesignFlatButton}"
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                 Foreground="{StaticResource SidebarTextBrush}" Height="44" Padding="0">
@@ -556,6 +561,8 @@
                                 </Button>
                             </Grid>
                         </Button>
+                    </StackPanel>
+
                     </StackPanel>
 
                     <!-- ══ COMPARATIVO (somente administradores) ══ -->

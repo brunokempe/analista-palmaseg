@@ -15,8 +15,16 @@ namespace AnalistaPalmaseg.App.ViewModels;
 public partial class NfseConfiguracaoViewModel(
     EmissorNfseService emissorService,
     CadastroNfseService cadastroService,
+    AcessosNfseViewModel acessos,
+    AuditoriaNfseViewModel auditoria,
     SessaoService sessao) : ObservableObject
 {
+    public AcessosNfseViewModel Acessos { get; } = acessos;
+    public AuditoriaNfseViewModel Auditoria { get; } = auditoria;
+
+    /// <summary>Quantos CNPJs ativos o plano ainda permite.</summary>
+    [ObservableProperty] private string _limiteTexto = string.Empty;
+
     [ObservableProperty] private bool _isLoading;
 
     public IReadOnlyList<KeyValuePair<AmbienteNfse, string>> Ambientes { get; } =
@@ -68,7 +76,10 @@ public partial class NfseConfiguracaoViewModel(
             foreach (var e in await emissorService.GetTodosAsync()) Emissores.Add(e);
             EmissorSelecionado = Emissores.FirstOrDefault(e => e.Id == selecionadoId) ?? Emissores.FirstOrDefault();
             if (EmissorSelecionado is null) NovoEmissor();
+            LimiteTexto = $"{Emissores.Count(e => e.Ativo)} de {NfseRegras.LimiteEmissores} CNPJs ativos (limite do plano)";
             await CarregarTomadoresAsync();
+            await Acessos.CarregarAsync();
+            await Auditoria.CarregarAsync();
         }
         catch (Exception ex) { Erro(ex); }
         finally { IsLoading = false; }

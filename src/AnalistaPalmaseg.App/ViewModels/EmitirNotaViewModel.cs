@@ -105,8 +105,8 @@ public partial class EmitirNotaViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(PodeCancelar), nameof(PodeSubstituir), nameof(PodeCorrigir), nameof(TemDocumentos))]
     private NotaItemVm? _notaSelecionada;
 
-    public bool PodeCancelar => NotaSelecionada?.Status == StatusNota.Autorizada;
-    public bool PodeSubstituir => NotaSelecionada?.Status == StatusNota.Autorizada;
+    public bool PodeCancelar => NotaSelecionada is { Status: StatusNota.Autorizada } n && _sessao.Nfse.Pode(n.Nota.EmissorId, AcaoNfse.Cancelar);
+    public bool PodeSubstituir => PodeCancelar;
     public bool PodeCorrigir => NotaSelecionada?.Status is StatusNota.Rejeitada or StatusNota.Erro;
     public bool TemDocumentos => NotaSelecionada?.Nota.ChaveAcesso is not null;
 
@@ -119,10 +119,13 @@ public partial class EmitirNotaViewModel : ObservableObject
         {
             var atual = EmissorSelecionado?.Id;
             Emissores.Clear();
-            foreach (var e in await _emissorService.GetTodosAsync(somenteAtivos: true)) Emissores.Add(e);
+            var ativos = await _emissorService.GetTodosAsync(somenteAtivos: true);
+            foreach (var e in _sessao.Nfse.Filtrar(ativos, AcaoNfse.Emitir)) Emissores.Add(e);
             EmissorSelecionado = Emissores.FirstOrDefault(e => e.Id == atual) ?? Emissores.FirstOrDefault();
             if (EmissorSelecionado is null)
-                AvisoBloqueio = "Nenhum emissor ativo. Um administrador precisa cadastrar o CNPJ em Notas fiscais › Configuração.";
+                AvisoBloqueio = ativos.Count == 0
+                    ? "Nenhum emissor ativo. Um administrador precisa cadastrar o CNPJ em Notas fiscais › Configuração."
+                    : "Você não tem permissão para emitir notas. Peça a um administrador em Notas fiscais › Configuração › Acessos.";
             await CarregarTomadoresAsync();
             await AtualizarNotasAsync();
         }
@@ -247,6 +250,7 @@ public partial class EmitirNotaViewModel : ObservableObject
         IsLoading = true;
         try
         {
+            _sessao.Nfse.Exigir(EmissorSelecionado.Id, _substituir is null ? AcaoNfse.Emitir : AcaoNfse.Cancelar);
             if (_notaCorrigirId is { } id)
                 await _notaService.CorrigirEReenviarAsync(id, pedido, _sessao.NomeUsuario);
             else if (_substituir is { } s)
@@ -341,6 +345,7 @@ public partial class EmitirNotaViewModel : ObservableObject
         if (NotaSelecionada is not { } item || !PodeCancelar) return;
         try
         {
+            _sessao.Nfse.Exigir(item.Nota.EmissorId, AcaoNfse.Cancelar);
             await NotaAcoes.CancelarAsync(_notaService, item.Nota, _sessao.NomeUsuario);
             await AtualizarNotasAsync();
         }

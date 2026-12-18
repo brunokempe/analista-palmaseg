@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using AnalistaPalmaseg.Core.Services;
 using AnalistaPalmaseg.Core.Models;
+using AnalistaPalmaseg.Core.Services.Nfse;
 
 namespace AnalistaPalmaseg.App.ViewModels;
 
@@ -32,6 +33,17 @@ public partial class MainViewModel : ObservableObject
     public bool this[string chave] => _favoritoKeys.Contains(chave);
 
     public bool IsAdmin => _sessao.IsAdmin;
+    /// <summary>Usuário externo (ex.: contador) só vê a área de notas fiscais.</summary>
+    public bool MostrarGestor => !_sessao.IsExterno;
+    public bool PodeVerNfse => _sessao.Nfse.PodeEmAlgum(AcaoNfse.Ver);
+    public bool PodeEmitirNfse => _sessao.Nfse.PodeEmAlgum(AcaoNfse.Emitir);
+
+    /// <summary>Entrada do usuário externo: abre direto a visão geral das notas.</summary>
+    public async Task IniciarComoExternoAsync()
+    {
+        IsNotasFiscaisExpanded = true;
+        await NavPainelNfseAsync();
+    }
     public string NomeUsuario => _sessao.NomeUsuario;
 
     // ── Sidebar / seções ──────────────────────────────────────
