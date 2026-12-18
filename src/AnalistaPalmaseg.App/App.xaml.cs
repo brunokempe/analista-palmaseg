@@ -58,6 +58,11 @@ public partial class App : Application
                 services.AddSingleton<ProtetorSegredos>();
                 services.AddTransient<EmissorNfseService>();
                 services.AddTransient<CadastroNfseService>();
+                services.AddSingleton<ValidadorSchemaNfse>();
+                services.AddSingleton<SefinClient>();
+                services.AddSingleton<NfseFilaSinal>();
+                services.AddTransient<NotaFiscalService>();
+                services.AddHostedService<NfseFilaWorker>();
 
                 services.AddTransient<DatabaseInitializer>();
                 services.AddTransient<ImportacaoService>();
