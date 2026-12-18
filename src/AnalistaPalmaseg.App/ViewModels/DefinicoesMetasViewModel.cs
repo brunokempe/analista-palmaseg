@@ -14,6 +14,8 @@ public partial class MetaSeguradoraItemVm : ObservableObject
     public string Nome { get; init; } = string.Empty;
     public bool IsParceira { get; init; }
     public bool Ativo { get; init; }
+    public string? Cnpj { get; init; }
+    public string CnpjFormatado => Core.Utils.DocumentoFiscal.Formatar(Cnpj);
 
     [ObservableProperty] private decimal _metaPremio;
 }
@@ -30,6 +32,7 @@ public partial class DefinicoesMetasViewModel : ObservableObject
     [ObservableProperty] private MetaSeguradoraItemVm? _seguradoraSelecionada;
     [ObservableProperty] private int     _editId;
     [ObservableProperty] private string  _editNome      = string.Empty;
+    [ObservableProperty] private string  _editCnpj      = string.Empty;
     [ObservableProperty] private bool    _editIsParceira;
     [ObservableProperty] private bool    _editAtivo     = true;
     [ObservableProperty] private decimal _editMetaPremio;
@@ -44,6 +47,7 @@ public partial class DefinicoesMetasViewModel : ObservableObject
         if (value == null) return;
         EditId         = value.SeguradoraId;
         EditNome       = value.Nome;
+        EditCnpj       = Core.Utils.DocumentoFiscal.Formatar(value.Cnpj);
         EditIsParceira = value.IsParceira;
         EditAtivo      = value.Ativo;
         EditMetaPremio = value.MetaPremio;
@@ -99,6 +103,7 @@ public partial class DefinicoesMetasViewModel : ObservableObject
                 Nome         = s.Nome,
                 IsParceira   = s.IsParceira,
                 Ativo        = s.Ativo,
+                Cnpj         = s.Cnpj,
                 MetaPremio   = mapaMetasSalvas.TryGetValue(s.Id, out var v) ? v : 0m
             });
         }
@@ -109,6 +114,7 @@ public partial class DefinicoesMetasViewModel : ObservableObject
     {
         EditId         = 0;
         EditNome       = string.Empty;
+        EditCnpj       = string.Empty;
         EditIsParceira = false;
         EditAtivo      = true;
         EditMetaPremio = 0m;
@@ -136,7 +142,8 @@ public partial class DefinicoesMetasViewModel : ObservableObject
                 Id         = EditId,
                 Nome       = EditNome.Trim(),
                 IsParceira = EditIsParceira,
-                Ativo      = EditAtivo
+                Ativo      = EditAtivo,
+                Cnpj       = EditCnpj
             };
 
             var salva = await _metaService.SalvarSeguradoraAsync(entidade);
@@ -155,6 +162,7 @@ public partial class DefinicoesMetasViewModel : ObservableObject
                 Nome         = salva.Nome,
                 IsParceira   = salva.IsParceira,
                 Ativo        = salva.Ativo,
+                Cnpj         = salva.Cnpj,
                 MetaPremio   = EditMetaPremio
             };
 

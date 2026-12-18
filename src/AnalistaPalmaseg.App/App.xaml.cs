@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using AnalistaPalmaseg.App.ViewModels;
 using AnalistaPalmaseg.App.Views;
@@ -57,6 +57,7 @@ public partial class App : Application
                 services.AddSingleton(nfseOptions);
                 services.AddSingleton<ProtetorSegredos>();
                 services.AddTransient<EmissorNfseService>();
+                services.AddTransient<CadastroNfseService>();
 
                 services.AddTransient<DatabaseInitializer>();
                 services.AddTransient<ImportacaoService>();

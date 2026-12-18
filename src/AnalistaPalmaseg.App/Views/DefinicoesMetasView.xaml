@@ -93,6 +93,7 @@
                                       FontSize="13">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Nome" Binding="{Binding Nome}" Width="*"/>
+                                    <DataGridTextColumn Header="CNPJ" Binding="{Binding CnpjFormatado}" Width="150"/>
                                     <DataGridTemplateColumn Header="Parceira" Width="80">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
@@ -150,6 +151,12 @@
 
                                 <TextBox Text="{Binding EditNome, UpdateSourceTrigger=PropertyChanged}"
                                          materialDesign:HintAssist.Hint="Nome da seguradora"
+                                         materialDesign:HintAssist.IsFloating="True"
+                                         Style="{StaticResource MaterialDesignOutlinedTextBox}"
+                                         FontSize="13" Margin="0,0,0,16"/>
+
+                                <TextBox Text="{Binding EditCnpj, UpdateSourceTrigger=PropertyChanged}"
+                                         materialDesign:HintAssist.Hint="CNPJ (pagador das comissões)"
                                          materialDesign:HintAssist.IsFloating="True"
                                          Style="{StaticResource MaterialDesignOutlinedTextBox}"
                                          FontSize="13" Margin="0,0,0,16"/>

@@ -21,7 +21,14 @@ public class MetaService(IDbContextFactory<AppDbContext> contextFactory)
 
     public async Task<Seguradora> SalvarSeguradoraAsync(Seguradora s)
     {
+        s.Cnpj = Utils.DocumentoFiscal.SomenteDigitos(s.Cnpj);
+        if (s.Cnpj.Length == 0) s.Cnpj = null;
+        else if (!Utils.DocumentoFiscal.CnpjValido(s.Cnpj))
+            throw new InvalidOperationException("CNPJ da seguradora inválido.");
+
         await using var context = await contextFactory.CreateDbContextAsync();
+        if (s.Cnpj is not null && await context.Seguradoras.AnyAsync(x => x.Cnpj == s.Cnpj && x.Id != s.Id))
+            throw new InvalidOperationException("Já existe outra seguradora com este CNPJ.");
         if (s.Id == 0) context.Seguradoras.Add(s);
         else context.Seguradoras.Update(s);
         await context.SaveChangesAsync();
