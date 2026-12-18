@@ -441,6 +441,29 @@
                     </Button>
 
                     <StackPanel Visibility="{Binding NotasFiscaisItemsVisibility}">
+                        <Button Command="{Binding NavPainelNfseCommand}"
+                                Style="{StaticResource MaterialDesignFlatButton}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                Foreground="{StaticResource SidebarTextBrush}" Height="44" Padding="0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <materialDesign:PackIcon Grid.Column="0" Kind="ViewDashboardOutline"
+                                                         Width="18" Height="18"
+                                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Visão geral" VerticalAlignment="Center" FontSize="13" />
+                                <Button Grid.Column="2" Style="{StaticResource MaterialDesignIconButton}"
+                                        Width="26" Height="26" Padding="0" Margin="0,0,4,0"
+                                        Command="{Binding ToggleFavoritoCommand}" CommandParameter="PainelNfse"
+                                        ToolTip="Favoritar">
+                                    <materialDesign:PackIcon Width="14" Height="14"
+                                                             Kind="{Binding [PainelNfse], Converter={StaticResource BoolToStarKindConverter}}" />
+                                </Button>
+                            </Grid>
+                        </Button>
                         <Button Command="{Binding NavEmitirNotaCommand}"
                                 Style="{StaticResource MaterialDesignFlatButton}"
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -461,6 +484,29 @@
                                         ToolTip="Favoritar">
                                     <materialDesign:PackIcon Width="14" Height="14"
                                                              Kind="{Binding [EmitirNota], Converter={StaticResource BoolToStarKindConverter}}" />
+                                </Button>
+                            </Grid>
+                        </Button>
+                        <Button Command="{Binding NavNotasNfseCommand}"
+                                Style="{StaticResource MaterialDesignFlatButton}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                Foreground="{StaticResource SidebarTextBrush}" Height="44" Padding="0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <materialDesign:PackIcon Grid.Column="0" Kind="FileDocumentMultipleOutline"
+                                                         Width="18" Height="18"
+                                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Notas" VerticalAlignment="Center" FontSize="13" />
+                                <Button Grid.Column="2" Style="{StaticResource MaterialDesignIconButton}"
+                                        Width="26" Height="26" Padding="0" Margin="0,0,4,0"
+                                        Command="{Binding ToggleFavoritoCommand}" CommandParameter="NotasNfse"
+                                        ToolTip="Favoritar">
+                                    <materialDesign:PackIcon Width="14" Height="14"
+                                                             Kind="{Binding [NotasNfse], Converter={StaticResource BoolToStarKindConverter}}" />
                                 </Button>
                             </Grid>
                         </Button>

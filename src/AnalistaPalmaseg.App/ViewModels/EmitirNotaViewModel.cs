@@ -1,10 +1,7 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using System.Xml;
-using AnalistaPalmaseg.App.Views;
 using AnalistaPalmaseg.Core.Models;
 using AnalistaPalmaseg.Core.Services;
 using AnalistaPalmaseg.Core.Services.Nfse;
@@ -27,19 +24,15 @@ public class NotaItemVm(NotaFiscalServico n)
     public decimal Valor => Nota.ValorServico;
     public StatusNota Status => Nota.Status;
     public bool Homologacao => Nota.Ambiente == AmbienteNfse.Homologacao;
+    public DateTime? Autorizacao => Nota.DataAutorizacao;
+    public string Servico => Nota.Servico?.Nome ?? "";
+    public decimal Iss => Nota.ValorIss;
+    public bool IssRetido => Nota.IssRetido;
+    public string IssRetidoTexto => Nota.IssRetido ? "Sim" : "Não";
+    public decimal Liquido => Nota.ValorLiquido;
+    public string? EmitidaPor => Nota.EmitidaPor;
 
-    public string StatusTexto => Nota.Status switch
-    {
-        StatusNota.NaFila when Nota.Tentativas > 0 => $"Na fila (tentativa {Nota.Tentativas + 1})",
-        StatusNota.NaFila => "Na fila",
-        StatusNota.Transmitindo => "Transmitindo",
-        StatusNota.Autorizada => "Autorizada",
-        StatusNota.Rejeitada => "Rejeitada",
-        StatusNota.Erro => "Erro",
-        StatusNota.Cancelada => "Cancelada",
-        StatusNota.Substituida => "Substituída",
-        _ => "Rascunho",
-    };
+    public string StatusTexto => NotaAcoes.TextoStatus(Nota);
 
     public string? Mensagem => Nota.Status switch
     {
@@ -57,6 +50,7 @@ public partial class EmitirNotaViewModel : ObservableObject
     private readonly SessaoService _sessao;
     private readonly DispatcherTimer _timer;
     private AliquotaMensal? _aliquota;
+    private Task _carregandoEmissor = Task.CompletedTask;
 
     public EmitirNotaViewModel(EmissorNfseService emissorService, CadastroNfseService cadastroService,
         NotaFiscalService notaService, SessaoService sessao)
@@ -139,7 +133,7 @@ public partial class EmitirNotaViewModel : ObservableObject
     partial void OnEmissorSelecionadoChanged(EmissorNfse? value)
     {
         Homologacao = value?.Ambiente == AmbienteNfse.Homologacao;
-        _ = CarregarEmissorAsync();
+        _carregandoEmissor = CarregarEmissorAsync();
     }
 
     private async Task CarregarEmissorAsync()
@@ -284,47 +278,54 @@ public partial class EmitirNotaViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Corrigir()
+    private async Task CorrigirAsync()
     {
-        if (NotaSelecionada is not { } item || !PodeCorrigir) return;
-        CarregarNoFormulario(item.Nota);
-        _notaCorrigirId = item.Id;
-        _substituir = null;
-        EmModoEspecial = true;
-        ModoTexto = $"Corrigindo a DPS {item.Dps}: {item.Mensagem}";
-        TextoBotaoEmitir = "CORRIGIR E REENVIAR";
+        if (NotaSelecionada is { } item && PodeCorrigir) await IniciarCorrecaoAsync(item.Id);
     }
 
     [RelayCommand]
-    private void Substituir()
+    private async Task SubstituirAsync()
     {
-        if (NotaSelecionada is not { } item || !PodeSubstituir) return;
-        var dlg = new MotivoNfseDialog("Substituir NFS-e",
-            $"A NFS-e {item.NumeroNfse} será substituída por uma nova. Quando a nova for autorizada, a original fica como \"Substituída\".",
-            [
-                new("01", "01 · Desenquadramento do Simples Nacional"),
-                new("02", "02 · Enquadramento no Simples Nacional"),
-                new("03", "03 · Inclusão retroativa de imunidade/isenção"),
-                new("04", "04 · Exclusão retroativa de imunidade/isenção"),
-                new("05", "05 · Rejeição pelo tomador/intermediário"),
-                new("99", "99 · Outros (descrever)"),
-            ], "Continuar", descricaoObrigatoria: false)
-        { Owner = Application.Current.MainWindow };
-        if (dlg.ShowDialog() != true) return;
+        if (NotaSelecionada is { } item && PodeSubstituir) await IniciarSubstituicaoAsync(item.Id);
+    }
 
-        CarregarNoFormulario(item.Nota);
-        _notaCorrigirId = null;
-        _substituir = (item.Id, dlg.Codigo, dlg.Motivo);
+    /// <summary>Abre o formulário em modo "corrigir e reenviar" (nota rejeitada), com o mesmo nº de DPS.</summary>
+    public async Task IniciarCorrecaoAsync(int notaId)
+    {
+        var nota = await _notaService.GetAsync(notaId);
+        if (nota is null || nota.Status is not (StatusNota.Rejeitada or StatusNota.Erro)) return;
+        await CarregarNoFormularioAsync(nota);
+        _notaCorrigirId = nota.Id;
+        _substituir = null;
         EmModoEspecial = true;
-        ModoTexto = $"Substituindo a NFS-e {item.NumeroNfse}: ajuste os dados e emita a substituta";
+        var explicacao = MensagensSefin.Explicar(nota.CodigoRejeicao, nota.MensagemRejeicao);
+        ModoTexto = $"Corrigindo a DPS {nota.SerieDps}-{nota.NumeroDps}: {explicacao.Mensagem}"
+                    + (explicacao.Dica is null ? "" : $" → {explicacao.Dica}");
+        TextoBotaoEmitir = "CORRIGIR E REENVIAR";
+    }
+
+    /// <summary>Pede o motivo e abre o formulário para emitir a substituta de uma nota autorizada.</summary>
+    public async Task IniciarSubstituicaoAsync(int notaId)
+    {
+        var nota = await _notaService.GetAsync(notaId);
+        if (nota is null || nota.Status != StatusNota.Autorizada) return;
+        if (NotaAcoes.PedirMotivoSubstituicao(nota) is not { } motivo) return;
+        await CarregarNoFormularioAsync(nota);
+        _notaCorrigirId = null;
+        _substituir = (nota.Id, motivo.Codigo, motivo.Motivo);
+        EmModoEspecial = true;
+        ModoTexto = $"Substituindo a NFS-e {nota.NumeroNfse}: ajuste os dados e emita a substituta";
         TextoBotaoEmitir = "EMITIR SUBSTITUTA";
     }
 
-    private void CarregarNoFormulario(NotaFiscalServico n)
+    private async Task CarregarNoFormularioAsync(NotaFiscalServico n)
     {
-        // A lista já é filtrada pelo emissor atual; trocar aqui recarregaria (e limparia) os serviços.
+        EmModoEspecial = true; // evita que a troca de serviço sobrescreva descrição/ISS retido
         if (EmissorSelecionado?.Id != n.EmissorId)
+        {
             EmissorSelecionado = Emissores.FirstOrDefault(e => e.Id == n.EmissorId) ?? EmissorSelecionado;
+            await _carregandoEmissor;
+        }
         ServicoSelecionado = Servicos.FirstOrDefault(s => s.Id == n.ServicoId) ?? ServicoSelecionado;
         TomadorSelecionado = Tomadores.FirstOrDefault(t => t.Id == n.TomadorId);
         Competencia = n.Competencia;
@@ -338,28 +339,12 @@ public partial class EmitirNotaViewModel : ObservableObject
     private async Task CancelarNotaAsync()
     {
         if (NotaSelecionada is not { } item || !PodeCancelar) return;
-        var dlg = new MotivoNfseDialog("Cancelar NFS-e",
-            $"Cancelar a NFS-e {item.NumeroNfse} de {item.Tomador} ({item.Valor:C2})? O cancelamento é registrado na Sefin e não pode ser desfeito.",
-            [
-                new("1", "1 · Erro na emissão"),
-                new("2", "2 · Serviço não prestado"),
-                new("9", "9 · Outros"),
-            ], "Cancelar nota", descricaoObrigatoria: true)
-        { Owner = Application.Current.MainWindow };
-        if (dlg.ShowDialog() != true) return;
-
-        IsLoading = true;
         try
         {
-            var ev = await _notaService.CancelarAsync(item.Id, dlg.Codigo, dlg.Motivo, _sessao.NomeUsuario);
-            if (ev.Status == StatusEventoNfse.Registrado)
-                MessageBox.Show("Cancelamento registrado.", "NFS-e", MessageBoxButton.OK, MessageBoxImage.Information);
-            else
-                Aviso($"Cancelamento não registrado: {ev.MensagemErro}");
+            await NotaAcoes.CancelarAsync(_notaService, item.Nota, _sessao.NomeUsuario);
             await AtualizarNotasAsync();
         }
         catch (Exception ex) { Erro(ex); }
-        finally { IsLoading = false; }
     }
 
     // ── Documentos ────────────────────────────────────────────────────
@@ -369,13 +354,7 @@ public partial class EmitirNotaViewModel : ObservableObject
     {
         if (NotaSelecionada is not { } item || !TemDocumentos) return;
         IsLoading = true;
-        try
-        {
-            var pdf = await _notaService.ObterDanfseAsync(item.Id);
-            var caminho = Path.Combine(Path.GetTempPath(), $"DANFSe-{item.Nota.ChaveAcesso}.pdf");
-            await File.WriteAllBytesAsync(caminho, pdf);
-            Process.Start(new ProcessStartInfo(caminho) { UseShellExecute = true });
-        }
+        try { await NotaAcoes.AbrirDanfseAsync(_notaService, item.Nota); }
         catch (Exception ex) { Erro(ex); }
         finally { IsLoading = false; }
     }
@@ -384,32 +363,20 @@ public partial class EmitirNotaViewModel : ObservableObject
     private async Task SalvarXmlAsync(string? qual)
     {
         if (NotaSelecionada is not { } item) return;
-        var (dps, nfse) = await _notaService.ObterXmlsAsync(item.Id);
-        var xml = qual == "dps" ? dps : nfse;
-        if (xml is null)
-        {
-            Aviso("XML ainda não disponível para esta nota.");
-            return;
-        }
-        var dlg = new Microsoft.Win32.SaveFileDialog
-        {
-            FileName = qual == "dps" ? $"DPS-{item.Dps}.xml" : $"NFSe-{item.Nota.ChaveAcesso}.xml",
-            Filter = "XML (*.xml)|*.xml",
-        };
-        if (dlg.ShowDialog() == true) await File.WriteAllTextAsync(dlg.FileName, xml);
+        try { await NotaAcoes.SalvarXmlAsync(_notaService, item.Nota, qual); }
+        catch (Exception ex) { Erro(ex); }
     }
 
     [RelayCommand]
     private void ConsultaPublica()
     {
-        if (NotaSelecionada?.Nota.ChaveAcesso is { } chave)
-            Process.Start(new ProcessStartInfo(SefinClient.UrlConsultaPublica(chave)) { UseShellExecute = true });
+        if (NotaSelecionada is { } item) NotaAcoes.ConsultaPublica(item.Nota);
     }
 
     [RelayCommand]
     private void CopiarChave()
     {
-        if (NotaSelecionada?.Nota.ChaveAcesso is { } chave) Clipboard.SetText(chave);
+        if (NotaSelecionada is { } item) NotaAcoes.CopiarChave(item.Nota);
     }
 
     // ── Importar nota anterior (XML) ──────────────────────────────────
@@ -472,8 +439,7 @@ public partial class EmitirNotaViewModel : ObservableObject
         }
     }
 
-    private static void Aviso(string msg) =>
-        MessageBox.Show(msg, "Notas fiscais", MessageBoxButton.OK, MessageBoxImage.Warning);
+    private static void Aviso(string msg) => NotaAcoes.Aviso(msg);
 
     private static void Erro(Exception ex) => Aviso(ex.Message);
 }
