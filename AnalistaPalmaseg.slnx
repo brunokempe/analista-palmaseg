@@ -4,4 +4,7 @@
     <Project Path="src/AnalistaPalmaseg.Core/AnalistaPalmaseg.Core.csproj" />
     <Project Path="src/AnalistaPalmaseg.MigrationTool/AnalistaPalmaseg.MigrationTool.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AnalistaPalmaseg.Core.Tests/AnalistaPalmaseg.Core.Tests.csproj" />
+  </Folder>
 </Solution>

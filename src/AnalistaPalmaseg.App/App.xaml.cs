@@ -1,9 +1,10 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using AnalistaPalmaseg.App.ViewModels;
 using AnalistaPalmaseg.App.Views;
 using AnalistaPalmaseg.Core.Data;
 using AnalistaPalmaseg.Core.Services;
+using AnalistaPalmaseg.Core.Services.Nfse;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,6 +51,12 @@ public partial class App : Application
                     opts.UseNpgsql(connectionString));
 
                 services.AddSingleton<SessaoService>();
+
+                // NFS-e
+                var nfseOptions = context.Configuration.GetSection("Nfse").Get<NfseOptions>() ?? new NfseOptions();
+                services.AddSingleton(nfseOptions);
+                services.AddSingleton<ProtetorSegredos>();
+                services.AddTransient<EmissorNfseService>();
 
                 services.AddTransient<DatabaseInitializer>();
                 services.AddTransient<ImportacaoService>();
