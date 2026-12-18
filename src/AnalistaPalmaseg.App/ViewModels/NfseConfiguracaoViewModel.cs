@@ -18,6 +18,7 @@ public partial class NfseConfiguracaoViewModel(
     AcessosNfseViewModel acessos,
     AuditoriaNfseViewModel auditoria,
     IntegracoesNfseViewModel integracoes,
+    NotaFiscalService notaService,
     SessaoService sessao) : ObservableObject
 {
     public IntegracoesNfseViewModel Integracoes { get; } = integracoes;
@@ -53,8 +54,12 @@ public partial class NfseConfiguracaoViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TemEmissorSalvo))]
-    [NotifyCanExecuteChangedFor(nameof(CarregarCertificadoCommand), nameof(SalvarAliquotaCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CarregarCertificadoCommand), nameof(SalvarAliquotaCommand), nameof(TestarConexaoSefinCommand))]
     private EmissorNfse? _emissorSelecionado;
+
+    /// <summary>Resultado do último "Testar conexão com a Sefin" (null: não testado).</summary>
+    [ObservableProperty] private TesteConexaoSefin? _testeSefin;
+    [ObservableProperty] private bool _testandoSefin;
 
     /// <summary>Cópia em edição (não mexe na lista até salvar).</summary>
     [ObservableProperty] private EmissorNfse _edit = new();
@@ -93,6 +98,7 @@ public partial class NfseConfiguracaoViewModel(
         if (value is null) return;
         Edit = Clonar(value);
         EditCnpj = DocumentoFiscal.Formatar(value.Cnpj);
+        TesteSefin = null;
         ResumoCertificado = value.Certificado is { } c
             ? $"{c.Titular} · CNPJ {DocumentoFiscal.Formatar(c.CnpjCertificado)} · válido até {c.ValidoAte:dd/MM/yyyy}"
             : "Nenhum certificado carregado.";
@@ -172,6 +178,18 @@ public partial class NfseConfiguracaoViewModel(
         }
         catch (Exception ex) { Erro(ex); }
         finally { IsLoading = false; }
+    }
+
+    [RelayCommand(CanExecute = nameof(TemEmissorSalvo))]
+    private async Task TestarConexaoSefinAsync()
+    {
+        if (EmissorSelecionado is not { Id: > 0 } emissor) return;
+        if (emissor.Certificado is null) { Erro(new InvalidOperationException("Carregue o certificado A1 antes de testar.")); return; }
+        TestandoSefin = true;
+        TesteSefin = null;
+        try { TesteSefin = await notaService.TestarConexaoSefinAsync(emissor.Id); }
+        catch (Exception ex) { TesteSefin = new TesteConexaoSefin(false, "Não foi possível testar", ex.Message, "", null, 0); }
+        finally { TestandoSefin = false; }
     }
 
     [RelayCommand(CanExecute = nameof(TemEmissorSalvo))]

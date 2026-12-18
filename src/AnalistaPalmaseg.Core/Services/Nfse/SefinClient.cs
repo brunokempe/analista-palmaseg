@@ -40,6 +40,9 @@ public record RespostaEvento(
     IReadOnlyList<ErroSefin>? Erros = null,
     string? Mensagem = null);
 
+/// <summary>Resultado do teste de conexão: <c>Ok</c> quando a Sefin aceitou o certificado e respondeu.</summary>
+public record TesteConexaoSefin(bool Ok, string Titulo, string Detalhe, string Url, int? StatusHttp, long Milissegundos);
+
 /// <summary>Dados lidos do XML da NFS-e autorizada.</summary>
 public record DadosNfse(string? Numero, DateTimeOffset? DataProcessamento);
 
@@ -107,6 +110,66 @@ public class SefinClient
         {
             return new RespostaEmissao(ResultadoSefin.Transitorio, Mensagem: ex.Message);
         }
+    }
+
+    // ── Teste de conexão ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Consulta uma DPS que não existe: se a Sefin responde "não encontrada", o certificado foi aceito na
+    /// conexão (TLS mútuo) e o caminho até a Sefin funciona. Não emite nem grava nada.
+    /// </summary>
+    public async Task<TesteConexaoSefin> TestarConexaoAsync(string idDpsInexistente, AmbienteNfse ambiente,
+        X509Certificate2 certificado, CancellationToken ct = default)
+    {
+        var url = new Uri(UrlSefin(ambiente), $"dps/{idDpsInexistente}").ToString();
+        var relogio = System.Diagnostics.Stopwatch.StartNew();
+        using var http = CriarHttp(certificado, UrlSefin(ambiente));
+        try
+        {
+            using var resp = await http.GetAsync($"dps/{idDpsInexistente}", ct);
+            var corpo = await resp.Content.ReadAsStringAsync(ct);
+            var ms = relogio.ElapsedMilliseconds;
+            var status = (int)resp.StatusCode;
+            if (resp.IsSuccessStatusCode || resp.StatusCode == HttpStatusCode.NotFound)
+                return new(true, "Conexão com a Sefin OK",
+                    $"A Sefin aceitou o certificado e respondeu em {ms} ms" +
+                    (resp.StatusCode == HttpStatusCode.NotFound ? " (a DPS de teste não existe, como esperado)" : "") +
+                    ". Nada foi emitido.", url, status, ms);
+            return resp.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new(false, "A Sefin recusou o certificado",
+                    $"HTTP {status}. Confira se o certificado é e-CNPJ A1 ICP-Brasil do próprio emissor e está dentro da validade. " +
+                    Resumir(corpo), url, status, ms),
+                _ when status >= 500 || resp.StatusCode == HttpStatusCode.TooManyRequests => new(false, "A Sefin está indisponível",
+                    $"HTTP {status}. O certificado chegou até a Sefin, mas ela não atendeu agora. Tente de novo em alguns minutos. " +
+                    Resumir(corpo), url, status, ms),
+                _ => new(true, "Conexão com a Sefin OK (resposta inesperada)",
+                    $"O certificado foi aceito, mas a consulta de teste voltou HTTP {status}: {Resumir(corpo)}", url, status, ms),
+            };
+        }
+        catch (HttpRequestException ex) when (Interna<System.Security.Authentication.AuthenticationException>(ex) is { } tls)
+        {
+            return new(false, "Falha na conexão segura (TLS) com a Sefin",
+                "O certificado não foi aceito na conexão ou este computador não confia no certificado do servidor da Sefin " +
+                $"(cadeia ICP-Brasil). Detalhe: {tls.Message}", url, null, relogio.ElapsedMilliseconds);
+        }
+        catch (HttpRequestException ex)
+        {
+            return new(false, "Sem conexão com a Sefin",
+                $"Não foi possível chegar ao servidor (internet, proxy ou firewall). Detalhe: {ex.Message}", url, null, relogio.ElapsedMilliseconds);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return new(false, "A Sefin não respondeu a tempo",
+                "Passaram 60 segundos sem resposta. Tente de novo; se repetir, confira proxy e firewall.", url, null, relogio.ElapsedMilliseconds);
+        }
+    }
+
+    private static T? Interna<T>(Exception ex) where T : Exception
+    {
+        for (var e = (Exception?)ex; e is not null; e = e.InnerException)
+            if (e is T t) return t;
+        return null;
     }
 
     // ── Consultas ─────────────────────────────────────────────────────

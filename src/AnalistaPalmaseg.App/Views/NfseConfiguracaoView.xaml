@@ -151,13 +151,48 @@
                                     <TextBlock Text="Certificado digital A1" Style="{StaticResource Titulo}"/>
                                     <TextBlock Text="{Binding ResumoCertificado}" TextWrapping="Wrap" FontSize="12"
                                                Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12"/>
-                                    <Button Command="{Binding CarregarCertificadoCommand}"
-                                            Style="{StaticResource MaterialDesignOutlinedButton}" HorizontalAlignment="Left">
-                                        <StackPanel Orientation="Horizontal">
-                                            <materialDesign:PackIcon Kind="CertificateOutline" Margin="0,0,6,0"/>
-                                            <TextBlock Text="CARREGAR .PFX"/>
+                                    <WrapPanel>
+                                        <Button Command="{Binding CarregarCertificadoCommand}" Margin="0,0,8,8"
+                                                Style="{StaticResource MaterialDesignOutlinedButton}" HorizontalAlignment="Left">
+                                            <StackPanel Orientation="Horizontal">
+                                                <materialDesign:PackIcon Kind="CertificateOutline" Margin="0,0,6,0"/>
+                                                <TextBlock Text="CARREGAR .PFX"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding TestarConexaoSefinCommand}" Margin="0,0,8,8"
+                                                Style="{StaticResource MaterialDesignOutlinedButton}"
+                                                ToolTip="Consulta uma DPS que não existe na Sefin do ambiente deste emissor. Não emite nada.">
+                                            <StackPanel Orientation="Horizontal">
+                                                <materialDesign:PackIcon Kind="LanConnect" Margin="0,0,6,0"/>
+                                                <TextBlock Text="TESTAR CONEXÃO COM A SEFIN"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <ProgressBar IsIndeterminate="True" Width="18" Height="18" Margin="12,0,0,0"
+                                                     Style="{StaticResource MaterialDesignCircularProgressBar}"
+                                                     Foreground="{StaticResource PrimaryBrush}"
+                                                     Visibility="{Binding TestandoSefin, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                    </WrapPanel>
+                                    <Border CornerRadius="6" Padding="12,8" Margin="0,4,0,0">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#FEE2E2"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding TesteSefin}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding TesteSefin.Ok}" Value="True">
+                                                        <Setter Property="Background" Value="#D1FAE5"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding TesteSefin.Titulo}" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock Text="{Binding TesteSefin.Detalhe}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            <TextBlock Text="{Binding TesteSefin.Url}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"/>
                                         </StackPanel>
-                                    </Button>
+                                    </Border>
                                 </StackPanel>
                             </materialDesign:Card>
 

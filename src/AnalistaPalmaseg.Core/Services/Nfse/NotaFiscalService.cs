@@ -50,6 +50,21 @@ public class NotaFiscalService(
             RecebimentoObservacao = n.RecebimentoObservacao, RecebimentoPor = n.RecebimentoPor,
         };
 
+    // ── Teste de conexão ──────────────────────────────────────────────
+
+    /// <summary>Número de DPS usado só no teste de conexão (nunca é emitido).</summary>
+    public const long NumeroDpsTeste = 999_999_999_999_999;
+
+    /// <summary>Testa certificado + acesso à Sefin do ambiente do emissor, sem emitir nada.</summary>
+    public async Task<TesteConexaoSefin> TestarConexaoSefinAsync(int emissorId, CancellationToken ct = default)
+    {
+        var emissor = (await emissores.GetTodosAsync()).FirstOrDefault(e => e.Id == emissorId)
+                      ?? throw new InvalidOperationException("Emissor não encontrado.");
+        using var certificado = await emissores.AbrirCertificadoAsync(emissorId, ct);
+        var id = DpsXmlBuilder.MontarIdDps(emissor.CodigoMunicipioIbge, emissor.Cnpj, emissor.SerieDps, NumeroDpsTeste);
+        return await sefin.TestarConexaoAsync(id, emissor.Ambiente, certificado, ct);
+    }
+
     // ── Consulta ──────────────────────────────────────────────────────
 
     public async Task<List<NotaFiscalServico>> GetRecentesAsync(int? emissorId = null, int limite = 100)
