@@ -25,6 +25,7 @@ public class NotaItemVm(NotaFiscalServico n)
     public StatusNota Status => Nota.Status;
     public bool Homologacao => Nota.Ambiente == AmbienteNfse.Homologacao;
     public DateTime? Autorizacao => Nota.DataAutorizacao;
+    public DateTime? RecebidaEm => Nota.RecebidoEm;
     public string Servico => Nota.Servico?.Nome ?? "";
     public decimal Iss => Nota.ValorIss;
     public bool IssRetido => Nota.IssRetido;

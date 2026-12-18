@@ -151,6 +151,7 @@ public partial class MainViewModel : ObservableObject
     public EmitirNotaViewModel EmitirNotaVm { get; }
     public NotasNfseViewModel NotasNfseVm { get; }
     public ImportarExtratoViewModel ImportarExtratoVm { get; }
+    public RecebimentosNfseViewModel RecebimentosNfseVm { get; }
     public PainelNfseViewModel PainelNfseVm { get; }
     public NfseConfiguracaoViewModel NfseConfiguracaoVm { get; }
 
@@ -188,6 +189,7 @@ public partial class MainViewModel : ObservableObject
         EmitirNotaViewModel emitirNotaVm,
         NotasNfseViewModel notasNfseVm,
         ImportarExtratoViewModel importarExtratoVm,
+        RecebimentosNfseViewModel recebimentosNfseVm,
         PainelNfseViewModel painelNfseVm,
         NfseConfiguracaoViewModel nfseConfiguracaoVm,
         RelatorioRenovacaoService relatorioRenovacaoService,
@@ -224,6 +226,7 @@ public partial class MainViewModel : ObservableObject
         EmitirNotaVm = emitirNotaVm;
         NotasNfseVm = notasNfseVm;
         ImportarExtratoVm = importarExtratoVm;
+        RecebimentosNfseVm = recebimentosNfseVm;
         PainelNfseVm = painelNfseVm;
         // Telas de NFS-e que levam a outras (corrigir rejeitada, abrir nota, configurar).
         Func<int, Task> abrirCorrecao = async id => { await NavEmitirNotaAsync(); await EmitirNotaVm.IniciarCorrecaoAsync(id); };
@@ -235,6 +238,7 @@ public partial class MainViewModel : ObservableObject
         PainelNfseVm.AbrirFila = async () => { await NotasNfseVm.MostrarFilaAsync(); MostrarNotas(); };
         PainelNfseVm.AbrirConfiguracao = NavNfseConfiguracaoAsync;
         ImportarExtratoVm.AbrirNota = async id => { await NotasNfseVm.MostrarNotaAsync(id); MostrarNotas(); };
+        RecebimentosNfseVm.AbrirNota = async id => { await NotasNfseVm.MostrarNotaAsync(id); MostrarNotas(); };
         NfseConfiguracaoVm = nfseConfiguracaoVm;
         _relatorioRenovacaoService = relatorioRenovacaoService;
 
@@ -275,6 +279,7 @@ public partial class MainViewModel : ObservableObject
             ["EmitirNota"] = ("Emitir nota", "FileDocumentEditOutline", NavEmitirNotaAsync),
             ["NotasNfse"] = ("Notas", "FileDocumentMultipleOutline", NavNotasNfseAsync),
             ["ImportarExtrato"] = ("Importar extrato", "FileUploadOutline", NavImportarExtratoAsync),
+            ["RecebimentosNfse"] = ("Recebimentos", "CashCheck", NavRecebimentosNfseAsync),
             ["NfseConfiguracao"] = ("Notas fiscais — Configuração", "FileCogOutline", NavNfseConfiguracaoAsync),
             ["RelatorioEmissao"] = ("Emissões por produtor", "ChartLine", NavRelatorioEmissaoAsync),
             ["Dashboard"] = ("Dashboard", "ViewDashboardOutline", () => { NavDashboard(); return Task.CompletedTask; }),
@@ -522,6 +527,14 @@ public partial class MainViewModel : ObservableObject
         await ImportarExtratoVm.CarregarAsync();
         CurrentView = ImportarExtratoVm;
         TituloAtivo = "Importar extrato";
+    }
+
+    [RelayCommand]
+    private async Task NavRecebimentosNfseAsync()
+    {
+        await RecebimentosNfseVm.CarregarAsync();
+        CurrentView = RecebimentosNfseVm;
+        TituloAtivo = "Recebimentos";
     }
 
     private void MostrarNotas()

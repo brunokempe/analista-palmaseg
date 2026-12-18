@@ -25,6 +25,8 @@ public record ResultadoOfx(ImportacaoOfx Importacao, int Lidos, int Debitos, int
 public record SugestaoConciliacao(NotaFiscalServico Nota, int Pontos, string Motivo)
 {
     public string Texto => $"NFS-e {Nota.NumeroNfse} · {Nota.Tomador?.Nome} · {Auditoria.Moeda(Nota.ValorLiquido)} · {Motivo}";
+    public string Titulo => $"NFS-e {Nota.NumeroNfse} · {Nota.Tomador?.Nome}";
+    public string Detalhe => $"{Auditoria.Moeda(Nota.ValorLiquido)} · autorizada {Nota.DataAutorizacao:dd/MM/yyyy} · {Motivo}";
 }
 
 /// <summary>Conciliação financeira: marcar o recebimento das notas (à mão ou pelo extrato OFX) e listar o que falta receber.</summary>
@@ -46,12 +48,14 @@ public class RecebimentoNfseService(IDbContextFactory<AppDbContext> contextFacto
         await using var ctx = await contextFactory.CreateDbContextAsync();
         var nota = await ctx.NotasFiscaisServico.FirstOrDefaultAsync(n => n.Id == notaId)
             ?? throw new InvalidOperationException("Nota não encontrada.");
-        Marcar(ctx, nota, data, valor, observacao, usuario, OrigemManual);
+        Marcar(ctx, nota, data, valor, observacao, usuario, OrigemManual, usuario);
         await ctx.SaveChangesAsync();
     }
 
+    /// <param name="marcadoPor">Quem aparece na nota ("Automática" na conciliação automática).</param>
+    /// <param name="usuario">Quem fez a ação (vai para a auditoria).</param>
     private static void Marcar(AppDbContext ctx, NotaFiscalServico nota, DateTime data, decimal valor, string? observacao,
-        string? usuario, string origem)
+        string? marcadoPor, string origem, string? usuario)
     {
         if (nota.Status != StatusNota.Autorizada)
             throw new InvalidOperationException("Só notas autorizadas podem ser marcadas como recebidas.");
@@ -64,11 +68,12 @@ public class RecebimentoNfseService(IDbContextFactory<AppDbContext> contextFacto
         nota.ValorRecebido = NfseRegras.Arredondar(valor);
         nota.RecebimentoOrigem = origem;
         nota.RecebimentoObservacao = string.IsNullOrWhiteSpace(observacao) ? null : observacao.Trim()[..Math.Min(500, observacao.Trim().Length)];
-        nota.RecebimentoPor = usuario;
+        nota.RecebimentoPor = marcadoPor;
         nota.AtualizadoEm = DateTime.Now;
         var diferenca = nota.ValorRecebido.Value - nota.ValorLiquido;
         Auditoria.Registrar(ctx, AcaoAuditoriaNfse.RecebimentoMarcado, usuario,
-            $"NFS-e {nota.NumeroNfse} recebida em {data:dd/MM/yyyy}: {Auditoria.Moeda(nota.ValorRecebido.Value)} ({origem.ToLowerInvariant()})" +
+            $"NFS-e {nota.NumeroNfse} recebida em {data:dd/MM/yyyy}: {Auditoria.Moeda(nota.ValorRecebido.Value)} " +
+            (origem == OrigemOfx ? (marcadoPor == Automatica ? "(extrato, conciliação automática)" : "(extrato)") : "(marcada à mão)") +
             (diferenca == 0 ? "." : $", diferença de {Auditoria.Moeda(diferenca)} para o líquido da nota."),
             nota: nota);
     }
@@ -214,7 +219,7 @@ public class RecebimentoNfseService(IDbContextFactory<AppDbContext> contextFacto
             }
             if (escolhida is null) continue;
 
-            Marcar(ctx, escolhida, l.Data, l.Valor, $"Extrato: {l.Descricao}", usuario is null ? Automatica : $"{usuario} ({Automatica.ToLowerInvariant()})", OrigemOfx);
+            Marcar(ctx, escolhida, l.Data, l.Valor, $"Extrato: {l.Descricao}", Automatica, OrigemOfx, usuario);
             l.NotaId = escolhida.Id;
             l.Situacao = SituacaoLancamento.Conciliado;
             l.ConciliadoPor = Automatica;
@@ -226,7 +231,10 @@ public class RecebimentoNfseService(IDbContextFactory<AppDbContext> contextFacto
         return total;
     }
 
-    /// <summary>Notas que podem ser o crédito: valor igual primeiro, depois próximos (até 5%), melhores pontos primeiro.</summary>
+    /// <summary>
+    /// Notas que podem ser o crédito: valor igual primeiro, depois próximo (até 5%) ou do tomador citado na
+    /// descrição (pagamento a mais/menos, juros, tarifa descontada), as mais prováveis primeiro.
+    /// </summary>
     public async Task<List<SugestaoConciliacao>> SugestoesAsync(long lancamentoId)
     {
         await using var ctx = await contextFactory.CreateDbContextAsync();
@@ -234,17 +242,19 @@ public class RecebimentoNfseService(IDbContextFactory<AppDbContext> contextFacto
         var min = l.Valor * 0.95m;
         var max = l.Valor * 1.05m;
         var notas = await ctx.NotasFiscaisServico.AsNoTracking().Include(n => n.Tomador)
-            .Where(n => n.EmissorId == l.EmissorId && n.Status == StatusNota.Autorizada && n.RecebidoEm == null
-                        && n.ValorLiquido >= min && n.ValorLiquido <= max)
+            .Where(n => n.EmissorId == l.EmissorId && n.Status == StatusNota.Autorizada && n.RecebidoEm == null)
             .Select(NotaFiscalService.ProjecaoLista).ToListAsync();
         return notas.Where(n => NaJanela(n, l.Data)).Select(n =>
             {
                 var (pontos, motivo) = Pontuar(n, l.Descricao);
+                if (pontos == 0 && (n.ValorLiquido < min || n.ValorLiquido > max)) return null;
                 if (n.ValorLiquido == l.Valor) { pontos += 10; motivo = "mesmo valor" + (motivo.Length > 0 ? ", " + motivo : ""); }
                 else motivo = $"diferença de {Auditoria.Moeda(l.Valor - n.ValorLiquido)}" + (motivo.Length > 0 ? ", " + motivo : "");
                 return new SugestaoConciliacao(n, pontos, motivo);
             })
-            .OrderByDescending(s => s.Pontos).ThenBy(s => Math.Abs((l.Data - (s.Nota.DataAutorizacao ?? s.Nota.Competencia)).TotalDays))
+            .OfType<SugestaoConciliacao>()
+            .OrderByDescending(s => s.Pontos).ThenBy(s => Math.Abs(l.Valor - s.Nota.ValorLiquido))
+            .ThenBy(s => Math.Abs((l.Data - (s.Nota.DataAutorizacao ?? s.Nota.Competencia)).TotalDays))
             .Take(20).ToList();
     }
 
@@ -257,7 +267,7 @@ public class RecebimentoNfseService(IDbContextFactory<AppDbContext> contextFacto
         var nota = await ctx.NotasFiscaisServico.FirstOrDefaultAsync(n => n.Id == notaId)
             ?? throw new InvalidOperationException("Nota não encontrada.");
         if (nota.EmissorId != l.EmissorId) throw new InvalidOperationException("A nota é de outro CNPJ.");
-        Marcar(ctx, nota, l.Data, l.Valor, $"Extrato: {l.Descricao}", usuario, OrigemOfx);
+        Marcar(ctx, nota, l.Data, l.Valor, $"Extrato: {l.Descricao}", usuario, OrigemOfx, usuario);
         l.NotaId = nota.Id;
         l.Situacao = SituacaoLancamento.Conciliado;
         l.ConciliadoPor = usuario;

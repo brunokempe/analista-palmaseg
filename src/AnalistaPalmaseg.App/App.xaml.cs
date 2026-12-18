@@ -72,6 +72,7 @@ public partial class App : Application
                 services.AddTransient<WebhookNfseService>();
                 services.AddTransient<ChaveApiNfseService>();
                 services.AddTransient<ApiNfseService>();
+                services.AddTransient<RecebimentoNfseService>();
                 services.AddHostedService<NfseFilaWorker>();
 
                 services.AddTransient<DatabaseInitializer>();
@@ -118,6 +119,7 @@ public partial class App : Application
                 services.AddTransient<EmitirNotaViewModel>();
                 services.AddTransient<NotasNfseViewModel>();
                 services.AddTransient<ImportarExtratoViewModel>();
+                services.AddTransient<RecebimentosNfseViewModel>();
                 services.AddTransient<AcessosNfseViewModel>();
                 services.AddTransient<AuditoriaNfseViewModel>();
                 services.AddTransient<IntegracoesNfseViewModel>();
@@ -255,6 +257,7 @@ public partial class App : Application
         Add<EmitirNotaViewModel, EmitirNotaView>();
         Add<NotasNfseViewModel, NotasNfseView>();
         Add<ImportarExtratoViewModel, ImportarExtratoView>();
+        Add<RecebimentosNfseViewModel, RecebimentosNfseView>();
         Add<PainelNfseViewModel, PainelNfseView>();
         Add<NfseConfiguracaoViewModel, NfseConfiguracaoView>();
         Add<DistribuicaoProdutorViewModel, DistribuicaoProdutorView>();

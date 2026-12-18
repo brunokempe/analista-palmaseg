@@ -73,6 +73,17 @@ public static class NotaAcoes
     }
 
     /// <summary>Pede o motivo da substituição. Null se o usuário desistiu.</summary>
+    /// <summary>Pede data/valor e marca a nota como recebida. True se marcou.</summary>
+    public static async Task<bool> MarcarRecebidaAsync(RecebimentoNfseService service, NotaFiscalServico nota, string? usuario)
+    {
+        var dlg = new Views.RecebimentoNfseDialog(
+            $"NFS-e {nota.NumeroNfse} de {nota.Tomador?.Nome}: líquido {Auditoria.Moeda(nota.ValorLiquido)}. Quando e quanto caiu na conta?",
+            nota.ValorLiquido) { Owner = Application.Current.MainWindow };
+        if (dlg.ShowDialog() != true) return false;
+        await service.MarcarRecebidaAsync(nota.Id, dlg.Data, dlg.Valor, dlg.Observacao, usuario);
+        return true;
+    }
+
     public static (string Codigo, string Motivo)? PedirMotivoSubstituicao(NotaFiscalServico nota)
     {
         var dlg = new MotivoNfseDialog("Substituir NFS-e",

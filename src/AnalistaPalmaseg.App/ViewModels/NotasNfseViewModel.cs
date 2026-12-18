@@ -17,6 +17,7 @@ public partial class NotasNfseViewModel(
     NotaFiscalService notaService,
     AuditoriaNfseService auditoriaService,
     PacoteContadorService pacoteService,
+    RecebimentoNfseService recebimentoService,
     SessaoService sessao) : ObservableObject
 {
     /// <summary>Abre "Emitir nota" em modo correção (definido pelo MainViewModel).</summary>
@@ -60,7 +61,8 @@ public partial class NotasNfseViewModel(
     // Detalhe
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TemDetalhe), nameof(PodeCancelar), nameof(PodeSubstituir), nameof(PodeCorrigir),
-        nameof(TemDocumentos), nameof(StatusDetalhe), nameof(MensagemDetalhe), nameof(DicaDetalhe), nameof(Substituicao))]
+        nameof(TemDocumentos), nameof(StatusDetalhe), nameof(MensagemDetalhe), nameof(DicaDetalhe), nameof(Substituicao),
+        nameof(PodeMarcarRecebida), nameof(PodeDesfazerRecebimento), nameof(RecebimentoTexto), nameof(MostraRecebimento))]
     private NotaFiscalServico? _detalhe;
 
     [ObservableProperty] private NotaItemVm? _notaSelecionada;
@@ -68,6 +70,19 @@ public partial class NotasNfseViewModel(
     public bool TemDetalhe => Detalhe is not null;
     public bool PodeCancelar => Detalhe is { Status: StatusNota.Autorizada } d && sessao.Nfse.Pode(d.EmissorId, AcaoNfse.Cancelar);
     public bool PodeSubstituir => PodeCancelar;
+    public bool PodeMarcarRecebida => Detalhe is { Status: StatusNota.Autorizada, RecebidoEm: null } d && sessao.Nfse.Pode(d.EmissorId, AcaoNfse.Emitir);
+    public bool PodeDesfazerRecebimento => Detalhe is { RecebidoEm: not null } d && sessao.Nfse.Pode(d.EmissorId, AcaoNfse.Emitir);
+    public bool MostraRecebimento => Detalhe is { Status: StatusNota.Autorizada } or { RecebidoEm: not null };
+    public string RecebimentoTexto => Detalhe switch
+    {
+        { RecebidoEm: { } r } d => $"Recebida em {r:dd/MM/yyyy} · {Auditoria.Moeda(d.ValorRecebido ?? 0)} · " +
+            (d.RecebimentoOrigem != RecebimentoNfseService.OrigemOfx ? $"marcada à mão{(d.RecebimentoPor is null ? "" : " por " + d.RecebimentoPor)}"
+                : d.RecebimentoPor == RecebimentoNfseService.Automatica ? "conciliada automaticamente pelo extrato"
+                : $"extrato bancário{(d.RecebimentoPor is null ? "" : ", vinculada por " + d.RecebimentoPor)}") +
+            (d.ValorRecebido is { } v && v != d.ValorLiquido ? $" · diferença {Auditoria.Moeda(v - d.ValorLiquido)}" : ""),
+        { Status: StatusNota.Autorizada, DataAutorizacao: { } a } => $"A receber há {(DateTime.Today - a.Date).Days} dia(s)",
+        _ => "",
+    };
     public bool PodeCorrigir => Detalhe is { Status: StatusNota.Rejeitada or StatusNota.Erro } d && sessao.Nfse.Pode(d.EmissorId, AcaoNfse.Emitir);
     public bool TemDocumentos => Detalhe?.ChaveAcesso is not null;
     public string StatusDetalhe => Detalhe is null ? "" : NotaAcoes.TextoStatus(Detalhe);
@@ -202,6 +217,35 @@ public partial class NotasNfseViewModel(
     }
 
     // ── Ações ─────────────────────────────────────────────────────────
+
+    [RelayCommand]
+    private async Task MarcarRecebidaAsync()
+    {
+        if (Detalhe is null) return;
+        try
+        {
+            sessao.Nfse.Exigir(Detalhe.EmissorId, AcaoNfse.Emitir);
+            if (await NotaAcoes.MarcarRecebidaAsync(recebimentoService, Detalhe, sessao.NomeUsuario))
+                await CarregarDetalheAsync(Detalhe.Id);
+        }
+        catch (Exception ex) { NotaAcoes.Aviso(ex.Message); }
+    }
+
+    [RelayCommand]
+    private async Task DesfazerRecebimentoAsync()
+    {
+        if (Detalhe is null) return;
+        if (System.Windows.MessageBox.Show($"Voltar a NFS-e {Detalhe.NumeroNfse} para \"a receber\"? Se veio do extrato, o lançamento volta para pendente.",
+                "Desfazer recebimento", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes)
+            return;
+        try
+        {
+            sessao.Nfse.Exigir(Detalhe.EmissorId, AcaoNfse.Emitir);
+            await recebimentoService.DesfazerAsync(Detalhe.Id, sessao.NomeUsuario);
+            await CarregarDetalheAsync(Detalhe.Id);
+        }
+        catch (Exception ex) { NotaAcoes.Aviso(ex.Message); }
+    }
 
     [RelayCommand]
     private async Task AbrirDanfseAsync()

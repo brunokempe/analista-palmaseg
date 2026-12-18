@@ -143,6 +143,7 @@
                         <DataGridTextColumn Header="ISS" Binding="{Binding Iss, Converter={StaticResource CurrencyFormatConverter}}" Width="90"/>
                         <DataGridTextColumn Header="ISS retido" Binding="{Binding IssRetidoTexto}" Width="80"/>
                         <DataGridTextColumn Header="Líquido" Binding="{Binding Liquido, Converter={StaticResource CurrencyFormatConverter}}" Width="105"/>
+                        <DataGridTextColumn Header="Recebida" Binding="{Binding RecebidaEm, StringFormat=dd/MM/yyyy}" Width="95"/>
                         <DataGridTextColumn Header="Serviço" Binding="{Binding Servico}" Width="180"/>
                         <DataGridTextColumn Header="Emitida por" Binding="{Binding EmitidaPor}" Width="100"/>
                     </DataGrid.Columns>
@@ -199,6 +200,22 @@
                                     Foreground="#EF4444" BorderBrush="#EF4444"
                                     Visibility="{Binding PodeCancelar, Converter={StaticResource BoolToVisibilityConverter}}"/>
                         </WrapPanel>
+
+                        <!-- Recebimento -->
+                        <Border CornerRadius="6" Padding="10,8" Margin="0,0,0,12" Background="#F0FDF4"
+                                Visibility="{Binding MostraRecebimento, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="MARCAR RECEBIDA" Command="{Binding MarcarRecebidaCommand}" Style="{StaticResource Acao}" Margin="0"
+                                            Visibility="{Binding PodeMarcarRecebida, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                    <Button Content="DESFAZER" Command="{Binding DesfazerRecebimentoCommand}" Style="{StaticResource MaterialDesignFlatButton}"
+                                            Height="30" FontSize="11" Padding="8,0"
+                                            Visibility="{Binding PodeDesfazerRecebimento, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                </StackPanel>
+                                <materialDesign:PackIcon Kind="CashCheck" Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#15803D"/>
+                                <TextBlock Text="{Binding RecebimentoTexto}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="#166534"/>
+                            </DockPanel>
+                        </Border>
 
                         <TextBlock Text="Chave de acesso" Style="{StaticResource Rotulo}"/>
                         <TextBox Text="{Binding Detalhe.ChaveAcesso, Mode=OneWay, TargetNullValue='—'}" IsReadOnly="True"

@@ -538,6 +538,29 @@
                                 </Button>
                             </Grid>
                         </Button>
+                        <Button Command="{Binding NavRecebimentosNfseCommand}"
+                                Style="{StaticResource MaterialDesignFlatButton}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                Foreground="{StaticResource SidebarTextBrush}" Height="44" Padding="0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <materialDesign:PackIcon Grid.Column="0" Kind="CashCheck"
+                                                         Width="18" Height="18"
+                                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Recebimentos" VerticalAlignment="Center" FontSize="13" />
+                                <Button Grid.Column="2" Style="{StaticResource MaterialDesignIconButton}"
+                                        Width="26" Height="26" Padding="0" Margin="0,0,4,0"
+                                        Command="{Binding ToggleFavoritoCommand}" CommandParameter="RecebimentosNfse"
+                                        ToolTip="Favoritar">
+                                    <materialDesign:PackIcon Width="14" Height="14"
+                                                             Kind="{Binding [RecebimentosNfse], Converter={StaticResource BoolToStarKindConverter}}" />
+                                </Button>
+                            </Grid>
+                        </Button>
                         <Button Command="{Binding NavNfseConfiguracaoCommand}" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibilityConverter}}"
                                 Style="{StaticResource MaterialDesignFlatButton}"
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
