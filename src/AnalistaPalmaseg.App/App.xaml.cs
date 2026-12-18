@@ -62,6 +62,7 @@ public partial class App : Application
                 services.AddSingleton<SefinClient>();
                 services.AddSingleton<NfseFilaSinal>();
                 services.AddTransient<NotaFiscalService>();
+                services.AddTransient<ConsultaNfseService>();
                 services.AddHostedService<NfseFilaWorker>();
 
                 services.AddTransient<DatabaseInitializer>();

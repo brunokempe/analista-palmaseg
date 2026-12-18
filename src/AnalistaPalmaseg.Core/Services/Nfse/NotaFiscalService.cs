@@ -29,6 +29,25 @@ public class NotaFiscalService(
     NfseOptions options,
     NfseFilaSinal sinal)
 {
+    /// <summary>Projeção para listas: tudo menos XMLs e PDF, para a consulta ficar leve.</summary>
+    internal static readonly System.Linq.Expressions.Expression<Func<NotaFiscalServico, NotaFiscalServico>> ProjecaoLista =
+        n => new NotaFiscalServico
+        {
+            Id = n.Id, EmissorId = n.EmissorId, ServicoId = n.ServicoId, Servico = n.Servico,
+            TomadorId = n.TomadorId, Tomador = n.Tomador, SerieDps = n.SerieDps, NumeroDps = n.NumeroDps,
+            IdDps = n.IdDps, Ambiente = n.Ambiente, Competencia = n.Competencia, DataEmissao = n.DataEmissao,
+            ValorServico = n.ValorServico, DescontoIncondicionado = n.DescontoIncondicionado,
+            AliquotaIss = n.AliquotaIss, ValorIss = n.ValorIss, IssRetido = n.IssRetido,
+            AliquotaTributos = n.AliquotaTributos, TributosEstimados = n.TributosEstimados,
+            ValorLiquido = n.ValorLiquido, Descricao = n.Descricao, Status = n.Status,
+            ChaveAcesso = n.ChaveAcesso, NumeroNfse = n.NumeroNfse, DataAutorizacao = n.DataAutorizacao,
+            CodigoRejeicao = n.CodigoRejeicao, MensagemRejeicao = n.MensagemRejeicao, Alertas = n.Alertas,
+            Tentativas = n.Tentativas, ProximaTentativaEm = n.ProximaTentativaEm,
+            NotaSubstituidaId = n.NotaSubstituidaId, CodigoMotivoSubstituicao = n.CodigoMotivoSubstituicao,
+            MotivoSubstituicao = n.MotivoSubstituicao, ReferenciaExterna = n.ReferenciaExterna,
+            EmitidaPor = n.EmitidaPor, CriadoEm = n.CriadoEm, AtualizadoEm = n.AtualizadoEm,
+        };
+
     // ── Consulta ──────────────────────────────────────────────────────
 
     public async Task<List<NotaFiscalServico>> GetRecentesAsync(int? emissorId = null, int limite = 100)
@@ -37,24 +56,7 @@ public class NotaFiscalService(
         var q = ctx.NotasFiscaisServico.AsNoTracking()
             .Include(n => n.Tomador).Include(n => n.Servico).AsQueryable();
         if (emissorId is not null) q = q.Where(n => n.EmissorId == emissorId);
-        // Projeção sem XML/PDF para a lista ficar leve.
-        return await q.OrderByDescending(n => n.Id).Take(limite)
-            .Select(n => new NotaFiscalServico
-            {
-                Id = n.Id, EmissorId = n.EmissorId, ServicoId = n.ServicoId, Servico = n.Servico,
-                TomadorId = n.TomadorId, Tomador = n.Tomador, SerieDps = n.SerieDps, NumeroDps = n.NumeroDps,
-                IdDps = n.IdDps, Ambiente = n.Ambiente, Competencia = n.Competencia, DataEmissao = n.DataEmissao,
-                ValorServico = n.ValorServico, DescontoIncondicionado = n.DescontoIncondicionado,
-                AliquotaIss = n.AliquotaIss, ValorIss = n.ValorIss, IssRetido = n.IssRetido,
-                AliquotaTributos = n.AliquotaTributos, TributosEstimados = n.TributosEstimados,
-                ValorLiquido = n.ValorLiquido, Descricao = n.Descricao, Status = n.Status,
-                ChaveAcesso = n.ChaveAcesso, NumeroNfse = n.NumeroNfse, DataAutorizacao = n.DataAutorizacao,
-                CodigoRejeicao = n.CodigoRejeicao, MensagemRejeicao = n.MensagemRejeicao, Alertas = n.Alertas,
-                Tentativas = n.Tentativas, ProximaTentativaEm = n.ProximaTentativaEm,
-                NotaSubstituidaId = n.NotaSubstituidaId, CodigoMotivoSubstituicao = n.CodigoMotivoSubstituicao,
-                MotivoSubstituicao = n.MotivoSubstituicao, ReferenciaExterna = n.ReferenciaExterna,
-                EmitidaPor = n.EmitidaPor, CriadoEm = n.CriadoEm, AtualizadoEm = n.AtualizadoEm,
-            })
+        return await q.OrderByDescending(n => n.Id).Take(limite).Select(ProjecaoLista)
             .ToListAsync();
     }
 

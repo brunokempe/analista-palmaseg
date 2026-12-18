@@ -239,4 +239,90 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
             notas.EmitirAsync(pedido with { Competencia = DateTime.Today.AddMonths(-2) }, "teste"));
         Assert.Contains("Alíquota", ex.Message);
     }
+
+    // ── Fase 2: consultas e visão geral ───────────────────────────────
+
+    /// <summary>2 autorizadas e 1 cancelada no mês, 1 autorizada no mês anterior, 1 rejeitada.</summary>
+    private async Task<(PedidoEmissao Pedido, int RejeitadaId, int SeguradoraTomadorId)> MontarCenarioAsync()
+    {
+        var pedido = await PrepararAsync();
+        var (notas, emissores, cadastro) = Servicos();
+        var anterior = DateTime.Today.AddMonths(-1);
+        await emissores.SalvarAliquotaAsync(pedido.EmissorId, anterior.Year, anterior.Month, 5m, 1m, "teste");
+        var seguradora = await cadastro.SalvarTomadorAsync(new Tomador { Documento = "11444777000161", Nome = "SEGURADORA DE TESTE S.A." });
+
+        async Task<int> Emitir(PedidoEmissao p)
+        {
+            var n = await notas.EmitirAsync(p, "teste");
+            await notas.ProcessarProximaAsync();
+            return n.Id;
+        }
+        await Emitir(pedido);                                                         // 215,96 · ISS 2% = 4,32
+        await Emitir(pedido with { TomadorId = seguradora.Id, ValorServico = 100m, IssRetido = true }); // ISS retido 2,00
+        var cancelada = await Emitir(pedido with { ValorServico = 50m });
+        await notas.CancelarAsync(cancelada, "1", "Erro no valor da comissão informada", "teste");
+        await Emitir(pedido with { Competencia = anterior, ValorServico = 80m });
+        _fake.Modo = "rejeita";
+        var rejeitada = await Emitir(pedido with { ValorServico = 11.62m });
+        _fake.Modo = "ok";
+        return (pedido, rejeitada, seguradora.Id);
+    }
+
+    [SkippableFact]
+    public async Task Painel_resume_mes_serie_e_pendencias()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var (pedido, rejeitada, _) = await MontarCenarioAsync();
+        var consulta = new ConsultaNfseService(_factory);
+        var hoje = DateTime.Today;
+
+        var painel = await consulta.GetPainelAsync(pedido.EmissorId, hoje, agora: new DateTime(hoje.Year, hoje.Month, 26, 10, 0, 0));
+
+        Assert.Equal(2, painel.MesAtual.QtdeAutorizadas);
+        Assert.Equal(315.96m, painel.MesAtual.ValorAutorizado);
+        Assert.Equal(4.32m, painel.MesAtual.IssAPagar);
+        Assert.Equal(2.00m, painel.MesAtual.IssRetido);
+        Assert.Equal(1, painel.MesAtual.QtdeCanceladas);
+        Assert.Equal(50m, painel.MesAtual.ValorCancelado);
+        Assert.Equal(1, painel.MesAnterior.QtdeAutorizadas);
+        Assert.Equal(80m, painel.MesAnterior.ValorAutorizado);
+
+        Assert.Equal(12, painel.Ultimos12Meses.Count);
+        Assert.Equal(2, painel.Ultimos12Meses[^1].Qtde);
+        Assert.Equal(1, painel.Ultimos12Meses[^2].Qtde);
+        Assert.Equal(0, painel.Fila.NaFila);
+
+        var rej = Assert.Single(painel.Pendencias, p => p.Tipo == TipoPendencia.NotaRejeitada);
+        Assert.Equal(rejeitada, rej.NotaId);
+        Assert.Contains("E0078", rej.Detalhe);
+        Assert.Equal(GravidadePendencia.Bloqueio, painel.Pendencias[0].Gravidade);
+        // Dia 26 sem alíquota do mês seguinte → aviso.
+        Assert.Contains(painel.Pendencias, p => p.Tipo == TipoPendencia.AliquotaProximoMesAusente);
+        Assert.DoesNotContain(painel.Pendencias, p => p.Tipo == TipoPendencia.AliquotaAusente);
+    }
+
+    [SkippableFact]
+    public async Task Busca_filtra_por_status_texto_numero_e_competencia()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var (pedido, _, _) = await MontarCenarioAsync();
+        var consulta = new ConsultaNfseService(_factory);
+        var hoje = DateTime.Today;
+
+        Assert.Equal(5, (await consulta.BuscarAsync(new FiltroNotas(pedido.EmissorId))).Count);
+        Assert.Equal(4, (await consulta.BuscarAsync(new FiltroNotas(CompetenciaDe: hoje, CompetenciaAte: hoje))).Count);
+        Assert.Equal(3, (await consulta.BuscarAsync(new FiltroNotas(Status: [StatusNota.Autorizada]))).Count);
+        Assert.Equal(StatusNota.Rejeitada,
+            Assert.Single(await consulta.BuscarAsync(new FiltroNotas(Status: [StatusNota.Rejeitada, StatusNota.Erro]))).Status);
+
+        var seguradora = Assert.Single(await consulta.BuscarAsync(new FiltroNotas(Busca: "seguradora")));
+        Assert.Equal(100m, seguradora.ValorServico);
+        Assert.Null(seguradora.XmlDps); // projeção leve
+        Assert.Single(await consulta.BuscarAsync(new FiltroNotas(Busca: "11.444.777/0001-61")));
+        // Número procura NFS-e e DPS ao mesmo tempo: pode trazer mais de uma, mas a certa está lá.
+        Assert.Contains(await consulta.BuscarAsync(new FiltroNotas(Busca: seguradora.NumeroNfse)), n => n.Id == seguradora.Id);
+        Assert.Contains(await consulta.BuscarAsync(new FiltroNotas(Busca: seguradora.NumeroDps!.Value.ToString())), n => n.Id == seguradora.Id);
+        Assert.Single(await consulta.BuscarAsync(new FiltroNotas(Busca: seguradora.ChaveAcesso)));
+        Assert.Empty(await consulta.BuscarAsync(new FiltroNotas(Busca: "ninguem")));
+    }
 }
