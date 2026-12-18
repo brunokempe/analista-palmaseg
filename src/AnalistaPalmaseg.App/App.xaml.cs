@@ -110,6 +110,7 @@ public partial class App : Application
                 services.AddTransient<LeadsViewModel>();
                 services.AddTransient<EmitirNotaViewModel>();
                 services.AddTransient<NotasNfseViewModel>();
+                services.AddTransient<ImportarExtratoViewModel>();
                 services.AddTransient<PainelNfseViewModel>();
                 services.AddTransient<NfseConfiguracaoViewModel>();
                 services.AddTransient<DistribuicaoProdutorViewModel>();
@@ -223,6 +224,7 @@ public partial class App : Application
         Add<LeadsViewModel, LeadsView>();
         Add<EmitirNotaViewModel, EmitirNotaView>();
         Add<NotasNfseViewModel, NotasNfseView>();
+        Add<ImportarExtratoViewModel, ImportarExtratoView>();
         Add<PainelNfseViewModel, PainelNfseView>();
         Add<NfseConfiguracaoViewModel, NfseConfiguracaoView>();
         Add<DistribuicaoProdutorViewModel, DistribuicaoProdutorView>();

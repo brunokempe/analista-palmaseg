@@ -1,0 +1,351 @@
+<UserControl x:Class="AnalistaPalmaseg.App.Views.ImportarExtratoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:controls="clr-namespace:AnalistaPalmaseg.App.Controls"
+             Background="{StaticResource PageBgBrush}">
+
+    <UserControl.Resources>
+        <Style x:Key="ColHeaderStyle" TargetType="DataGridColumnHeader"
+               BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="Acao" TargetType="Button" BasedOn="{StaticResource MaterialDesignOutlinedButton}">
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style x:Key="Rotulo" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+        </Style>
+        <Style x:Key="CelulaEditavel" TargetType="TextBox">
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="BorderBrush" Value="#D1D5DB"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="2,1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="IsEnabled" Value="{Binding Editavel}"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="BorderThickness" Value="0"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ChipStatus" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="8,1"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Background" Value="#FEF3C7"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="Emitida"><Setter Property="Background" Value="#D1FAE5"/></DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Descartada"><Setter Property="Background" Value="#E5E7EB"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="24,16,24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Título -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
+            <materialDesign:PackIcon Kind="FileUploadOutline" Width="22" Height="22"
+                                     Foreground="{StaticResource PrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBlock Text="Importar extrato de comissão" FontSize="16" FontWeight="SemiBold"
+                       VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}"/>
+            <ProgressBar IsIndeterminate="True" Width="80" Height="3" Margin="16,0,0,0" VerticalAlignment="Center"
+                         Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}"
+                         Style="{StaticResource MaterialDesignLinearProgressBar}" Foreground="{StaticResource PrimaryBrush}"/>
+            <TextBlock Text="{Binding Progresso}" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12"
+                       Foreground="{StaticResource TextSecondaryBrush}"/>
+        </StackPanel>
+
+        <!-- Nova importação -->
+        <WrapPanel Grid.Row="1" Margin="0,0,0,12">
+            <ComboBox ItemsSource="{Binding Emissores}" DisplayMemberPath="RazaoSocial" SelectedItem="{Binding EmissorSelecionado}"
+                      Width="260" Margin="0,0,12,0" FontSize="13"
+                      materialDesign:HintAssist.Hint="Emissor" materialDesign:HintAssist.IsFloating="True"
+                      Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+            <DatePicker SelectedDate="{Binding CompetenciaImportacao}" Width="160" Margin="0,0,12,0" FontSize="13"
+                        materialDesign:HintAssist.Hint="Competência das notas" materialDesign:HintAssist.IsFloating="True"
+                        Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
+            <Button Command="{Binding ImportarCommand}" Height="40" Margin="0,4,12,0"
+                    Style="{StaticResource MaterialDesignRaisedButton}" Background="{StaticResource PrimaryBrush}"
+                    BorderBrush="{StaticResource PrimaryBrush}">
+                <StackPanel Orientation="Horizontal">
+                    <materialDesign:PackIcon Kind="FilePdfBox" Width="18" Height="18" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="IMPORTAR PDF" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <TextBlock Text="O PDF é lido por IA (Claude). Confira as linhas com o extrato antes de emitir."
+                       VerticalAlignment="Center" Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+        </WrapPanel>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Histórico -->
+            <Border Grid.Column="0" Background="White" CornerRadius="8" BorderBrush="#E5E7EB" BorderThickness="1">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Importações" FontWeight="SemiBold" FontSize="13" Margin="12,10,12,6"
+                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                    <TextBlock DockPanel.Dock="Top" Text="Nenhuma importação ainda." Margin="12,0,12,0" FontSize="12"
+                               Foreground="{StaticResource TextSecondaryBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Historico.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <ListBox ItemsSource="{Binding Historico}" SelectedItem="{Binding HistoricoSelecionado}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,2">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Style="{StaticResource ChipStatus}">
+                                            <TextBlock Text="{Binding StatusTexto}" FontSize="10"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Seguradora, TargetNullValue='Seguradora não identificada'}"
+                                                   FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding NomeArquivo}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                               Foreground="{StaticResource TextSecondaryBrush}"/>
+                                    <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}">
+                                        <Run Text="{Binding TotalLido, Converter={StaticResource CurrencyFormatConverter}, Mode=OneWay}"/>
+                                        <Run Text="·"/>
+                                        <Run Text="{Binding QtdeItens, Mode=OneWay}"/><Run Text=" linha(s) ·"/>
+                                        <Run Text="{Binding CriadoEm, StringFormat='dd/MM/yyyy HH:mm', Mode=OneWay}"/>
+                                    </TextBlock>
+                                    <TextBlock Text="Total não confere" FontSize="11" Foreground="#B91C1C">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding TotalConfere}" Value="False">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Revisão -->
+            <TextBlock Grid.Column="2" Text="Importe um PDF ou escolha uma importação ao lado."
+                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Visibility="{Binding TemImportacao, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}"/>
+
+            <Border Grid.Column="2" Background="White" CornerRadius="8" BorderBrush="#E5E7EB" BorderThickness="1" Padding="16,12"
+                    Visibility="{Binding TemImportacao, Converter={StaticResource BoolToVisibilityConverter}}">
+                <DockPanel>
+                    <!-- Cabeçalho do extrato -->
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="ABRIR PDF" Command="{Binding AbrirPdfCommand}" Style="{StaticResource Acao}"/>
+                            <Button Content="DESCARTAR" Command="{Binding DescartarCommand}" Style="{StaticResource Acao}"
+                                    IsEnabled="{Binding EmRevisao}"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}">
+                                <Run Text="{Binding Importacao.SeguradoraLida, Mode=OneWay, TargetNullValue='Extrato'}"/>
+                                <Run Text="{Binding Importacao.NumeroExtrato, Mode=OneWay, StringFormat='· nº {0}'}"/>
+                            </TextBlock>
+                            <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}">
+                                <Run Text="{Binding Importacao.NomeArquivo, Mode=OneWay}"/>
+                                <Run Text="{Binding Importacao.PeriodoDe, Mode=OneWay, StringFormat='· período {0:dd/MM/yyyy}'}"/>
+                                <Run Text="{Binding Importacao.PeriodoAte, Mode=OneWay, StringFormat='a {0:dd/MM/yyyy}'}"/>
+                                <Run Text="{Binding Importacao.CriadoPor, Mode=OneWay, StringFormat='· importado por {0}'}"/>
+                            </TextBlock>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Conferência -->
+                    <Border DockPanel.Dock="Top" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#D1FAE5"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ConferenciaOk}" Value="False">
+                                        <Setter Property="Background" Value="#FEE2E2"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
+                                <materialDesign:PackIcon.Style>
+                                    <Style TargetType="materialDesign:PackIcon">
+                                        <Setter Property="Kind" Value="CheckCircleOutline"/>
+                                        <Setter Property="Foreground" Value="#047857"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ConferenciaOk}" Value="False">
+                                                <Setter Property="Kind" Value="AlertCircleOutline"/>
+                                                <Setter Property="Foreground" Value="#B91C1C"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </materialDesign:PackIcon.Style>
+                            </materialDesign:PackIcon>
+                            <TextBlock Text="{Binding Conferencia}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Avisos da leitura -->
+                    <Border DockPanel.Dock="Top" Background="#FEF3C7" CornerRadius="6" Padding="10,6" Margin="0,0,0,8">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Avisos}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Avisos}" FontSize="12" TextWrapping="Wrap"/>
+                    </Border>
+
+                    <!-- Opções de emissão -->
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,8" IsEnabled="{Binding EmRevisao}">
+                        <ComboBox ItemsSource="{Binding Seguradoras}" DisplayMemberPath="Nome" SelectedValuePath="Id"
+                                  SelectedValue="{Binding SeguradoraId}" Width="200" Margin="0,0,12,8" FontSize="13"
+                                  materialDesign:HintAssist.Hint="Seguradora" materialDesign:HintAssist.IsFloating="True"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                        <ComboBox ItemsSource="{Binding Modos}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                  SelectedValue="{Binding Modo}" Width="330" Margin="0,0,12,8" FontSize="13"
+                                  materialDesign:HintAssist.Hint="Como emitir" materialDesign:HintAssist.IsFloating="True"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                        <ComboBox ItemsSource="{Binding Servicos}" DisplayMemberPath="Nome" SelectedItem="{Binding ServicoSelecionado}"
+                                  Width="220" Margin="0,0,12,8" FontSize="13"
+                                  materialDesign:HintAssist.Hint="Serviço" materialDesign:HintAssist.IsFloating="True"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                        <DatePicker SelectedDate="{Binding Competencia}" Width="150" Margin="0,0,12,8" FontSize="13"
+                                    materialDesign:HintAssist.Hint="Competência" materialDesign:HintAssist.IsFloating="True"
+                                    Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
+                        <TextBox Text="{Binding Rodape}" Width="360" Margin="0,0,12,8" FontSize="13"
+                                 materialDesign:HintAssist.Hint="Rodapé da descrição (opcional)" materialDesign:HintAssist.IsFloating="True"
+                                 Style="{StaticResource MaterialDesignOutlinedTextBox}"/>
+                    </WrapPanel>
+
+                    <!-- Rodapé com resumo e emissão -->
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="SALVAR REVISÃO" Command="{Binding SalvarRevisaoCommand}" Style="{StaticResource Acao}"
+                                    Height="36" IsEnabled="{Binding EmRevisao}"/>
+                            <Button Command="{Binding EmitirCommand}" Height="36" IsEnabled="{Binding EmRevisao}"
+                                    Style="{StaticResource MaterialDesignRaisedButton}" Background="{StaticResource PrimaryBrush}"
+                                    BorderBrush="{StaticResource PrimaryBrush}">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="SendOutline" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding TextoEmitir}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <TextBlock Text="{Binding ResumoSelecao}" VerticalAlignment="Center" FontSize="12"
+                                   Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                    </DockPanel>
+
+                    <!-- Linhas -->
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                        <controls:ExportarExcelButton DockPanel.Dock="Right" GridName="ItensGrid" Titulo="Linhas do extrato"/>
+                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding EmRevisao}">
+                            <Button Content="MARCAR TODAS" Command="{Binding MarcarTodasCommand}"
+                                    Style="{StaticResource Acao}"/>
+                            <Button Content="DESMARCAR TODAS" Command="{Binding DesmarcarTodasCommand}"
+                                    Style="{StaticResource Acao}"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <DataGrid x:Name="ItensGrid" ItemsSource="{Binding Itens}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True"
+                              SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal" FontSize="12"
+                              ColumnHeaderStyle="{StaticResource ColHeaderStyle}" EnableRowVirtualization="True"
+                              HorizontalScrollBarVisibility="Auto">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="" Width="56" SortMemberPath="Selecionado">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding Selecionado, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEnabled="{Binding Editavel}" HorizontalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="#" Binding="{Binding Ordem}" Width="50"/>
+                            <DataGridTemplateColumn Header="Segurado" Width="220" SortMemberPath="Segurado">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding Segurado, UpdateSourceTrigger=LostFocus}" Style="{StaticResource CelulaEditavel}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="CPF/CNPJ" Width="140" SortMemberPath="Documento">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding Documento, UpdateSourceTrigger=LostFocus}" Style="{StaticResource CelulaEditavel}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Comissão" Width="100" SortMemberPath="Valor">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding Valor, StringFormat=N2, UpdateSourceTrigger=LostFocus}"
+                                                 Style="{StaticResource CelulaEditavel}" TextAlignment="Right"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Apólice" Binding="{Binding Apolice}" Width="120"/>
+                            <DataGridTextColumn Header="Endosso" Binding="{Binding Endosso}" Width="85"/>
+                            <DataGridTextColumn Header="Parcela" Binding="{Binding Parcela}" Width="80"/>
+                            <DataGridTextColumn Header="Ramo" Binding="{Binding Ramo}" Width="100"/>
+                            <DataGridTextColumn Header="Prêmio" Binding="{Binding Premio, StringFormat=N2}" Width="95">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="%" Binding="{Binding Percentual, StringFormat=N2}" Width="75">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock"><Setter Property="HorizontalAlignment" Value="Right"/></Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Vínculo no gestor" Binding="{Binding Vinculo}" Width="240"/>
+                            <DataGridTemplateColumn Header="Nota" Width="120" SortMemberPath="NotaTexto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock VerticalAlignment="Center">
+                                            <Hyperlink Command="{Binding DataContext.VerNotaCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                       CommandParameter="{Binding}">
+                                                <Run Text="{Binding NotaTexto, Mode=OneWay}"/>
+                                            </Hyperlink>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

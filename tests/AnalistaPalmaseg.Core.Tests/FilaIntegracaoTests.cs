@@ -381,7 +381,6 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
         Assert.NotNull(imp.SeguradoraId);                      // achada pelo CNPJ
         Assert.Equal(295.96m, imp.TotalLido);
         Assert.False(imp.TotalConfere);                         // impresso 315,96 x lido 295,96
-        Assert.Contains("não bate", imp.AvisosLeitura);
         Assert.Contains("estornos", imp.AvisosLeitura);
         Assert.False(imp.Itens[2].Selecionado);                 // estorno começa desmarcado
         Assert.StartsWith("Apólice 053112345678", imp.Itens[0].Vinculo); // pelo número, ignorando pontuação

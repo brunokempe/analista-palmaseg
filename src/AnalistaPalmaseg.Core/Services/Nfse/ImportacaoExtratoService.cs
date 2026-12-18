@@ -13,12 +13,19 @@ namespace AnalistaPalmaseg.Core.Services.Nfse;
 public record EdicaoItemExtrato(int ItemId, bool Selecionado, string Segurado, string? Documento, decimal ValorComissao);
 
 /// <summary>Resumo para o histórico (sem PDF nem linhas).</summary>
-public record ResumoImportacao(
+public record ResumoImportacaoExtrato(
     int Id, string NomeArquivo, string? Seguradora, string? NumeroExtrato, DateTime Competencia,
     decimal TotalLido, decimal? TotalImpresso, int QtdeItens, int QtdeNotas,
     StatusImportacaoExtrato Status, DateTime CriadoEm, string? CriadoPor)
 {
     public bool? TotalConfere => TotalImpresso is { } t ? Math.Abs(t - TotalLido) <= 0.01m : null;
+
+    public string StatusTexto => Status switch
+    {
+        StatusImportacaoExtrato.EmRevisao => QtdeNotas > 0 ? "Emitida em parte" : "Em revisão",
+        StatusImportacaoExtrato.Emitida => "Emitida",
+        _ => "Descartada",
+    };
 }
 
 /// <summary>Resultado da emissão em lote: o que foi para a fila e o que ficou de fora.</summary>
@@ -115,8 +122,6 @@ public class ImportacaoExtratoService(
             }).ToList(),
         };
         importacao.TotalLido = importacao.Itens.Sum(i => i.ValorComissao);
-        if (importacao.TotalConfere == false)
-            avisos.Add($"O total impresso ({importacao.TotalImpresso:C2}) não bate com a soma das linhas lidas ({importacao.TotalLido:C2}).");
         if (importacao.Itens.Any(i => i.ValorComissao < 0))
             avisos.Add("Há estornos (valores negativos); eles começam desmarcados.");
 
@@ -210,13 +215,13 @@ public class ImportacaoExtratoService(
 
     // ── Consulta e revisão ────────────────────────────────────────────
 
-    public async Task<List<ResumoImportacao>> GetHistoricoAsync(int? emissorId = null, int limite = 200)
+    public async Task<List<ResumoImportacaoExtrato>> GetHistoricoAsync(int? emissorId = null, int limite = 200)
     {
         await using var ctx = await contextFactory.CreateDbContextAsync();
         var q = ctx.ImportacoesExtrato.AsNoTracking();
         if (emissorId is not null) q = q.Where(i => i.EmissorId == emissorId);
         return await q.OrderByDescending(i => i.Id).Take(limite)
-            .Select(i => new ResumoImportacao(
+            .Select(i => new ResumoImportacaoExtrato(
                 i.Id, i.NomeArquivo, i.Seguradora != null ? i.Seguradora.Nome : i.SeguradoraLida, i.NumeroExtrato, i.Competencia,
                 i.TotalLido, i.TotalImpresso, i.Itens.Count, i.Itens.Where(x => x.NotaId != null).Select(x => x.NotaId).Distinct().Count(),
                 i.Status, i.CriadoEm, i.CriadoPor))
@@ -242,6 +247,12 @@ public class ImportacaoExtratoService(
             }
         }
         return imp;
+    }
+
+    public async Task<List<Seguradora>> GetSeguradorasAsync()
+    {
+        await using var ctx = await contextFactory.CreateDbContextAsync();
+        return await ctx.Seguradoras.AsNoTracking().OrderByDescending(s => s.Ativo).ThenBy(s => s.Nome).ToListAsync();
     }
 
     public async Task<byte[]?> ObterPdfAsync(int id)
