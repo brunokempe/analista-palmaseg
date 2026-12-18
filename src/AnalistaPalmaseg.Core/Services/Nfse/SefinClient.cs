@@ -121,12 +121,12 @@ public class SefinClient
     public async Task<TesteConexaoSefin> TestarConexaoAsync(string idDpsInexistente, AmbienteNfse ambiente,
         X509Certificate2 certificado, CancellationToken ct = default)
     {
-        var url = new Uri(UrlSefin(ambiente), $"dps/{idDpsInexistente}").ToString();
+        var url = new Uri(UrlSefin(ambiente), $"dps/{IdDpsNaUrl(idDpsInexistente)}").ToString();
         var relogio = System.Diagnostics.Stopwatch.StartNew();
         using var http = CriarHttp(certificado, UrlSefin(ambiente));
         try
         {
-            using var resp = await http.GetAsync($"dps/{idDpsInexistente}", ct);
+            using var resp = await http.GetAsync($"dps/{IdDpsNaUrl(idDpsInexistente)}", ct);
             var corpo = await resp.Content.ReadAsStringAsync(ct);
             var ms = relogio.ElapsedMilliseconds;
             var status = (int)resp.StatusCode;
@@ -165,6 +165,13 @@ public class SefinClient
         }
     }
 
+    /// <summary>
+    /// Na URL de consulta (GET dps/{id}) a Sefin quer só os 42 números do Id, sem o prefixo "DPS"
+    /// (com o prefixo responde E2400 "O ID da DPS deve conter 42 números"). No XML o Id continua com "DPS".
+    /// </summary>
+    public static string IdDpsNaUrl(string idDps) =>
+        idDps.StartsWith("DPS", StringComparison.OrdinalIgnoreCase) ? idDps[3..] : idDps;
+
     private static T? Interna<T>(Exception ex) where T : Exception
     {
         for (var e = (Exception?)ex; e is not null; e = e.InnerException)
@@ -181,7 +188,7 @@ public class SefinClient
         using var http = CriarHttp(certificado, UrlSefin(ambiente));
         try
         {
-            using var resp = await http.GetAsync($"dps/{idDps}", ct);
+            using var resp = await http.GetAsync($"dps/{IdDpsNaUrl(idDps)}", ct);
             var corpo = await resp.Content.ReadAsStringAsync(ct);
             if (resp.StatusCode == HttpStatusCode.NotFound) return (ResultadoSefin.NaoEncontrado, null, null);
             if (resp.IsSuccessStatusCode)

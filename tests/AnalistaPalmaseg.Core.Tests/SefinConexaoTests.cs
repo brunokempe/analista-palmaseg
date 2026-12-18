@@ -36,8 +36,10 @@ public class SefinConexaoTests
         Assert.True(r.Ok);
         Assert.Equal(404, r.StatusHttp);
         Assert.Equal("sefin.producaorestrita.nfse.gov.br", url!.Host);
-        Assert.EndsWith("/SefinNacional/dps/" + IdTeste, url.AbsolutePath);
+        // Na URL vão só os 42 números (a Sefin responde E2400 se for com o prefixo "DPS").
+        Assert.EndsWith("/SefinNacional/dps/" + IdTeste[3..], url.AbsolutePath);
         Assert.Equal(45, IdTeste.Length);
+        Assert.Matches("^[0-9]{42}$", url.Segments[^1]);
     }
 
     [Fact]
