@@ -297,7 +297,8 @@ public class WebhookNfseService(
                 return;
             }
             var corpo = await resp.Content.ReadAsStringAsync(ct);
-            erro = $"HTTP {http}: {(corpo.Length > 300 ? corpo[..300] : corpo)}".Trim();
+            corpo = corpo.Trim();
+            erro = corpo.Length == 0 ? $"HTTP {http}" : $"HTTP {http}: {(corpo.Length > 300 ? corpo[..300] : corpo)}";
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

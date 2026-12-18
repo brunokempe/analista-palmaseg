@@ -539,6 +539,255 @@
                     </materialDesign:Card>
                 </DockPanel>
             </TabItem>
+
+            <!-- ══ Integrações ══ -->
+            <TabItem Header="Integrações">
+                <TabControl DataContext="{Binding Integracoes}" Margin="0,8,0,0" Style="{StaticResource MaterialDesignTabControl}"
+                            materialDesign:ColorZoneAssist.Mode="Standard">
+
+                    <!-- Chaves de API -->
+                    <TabItem Header="Chaves de API">
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="400"/>
+                            </Grid.ColumnDefinitions>
+                            <materialDesign:Card UniformCornerRadius="8" Margin="0,0,12,0">
+                                <DataGrid ItemsSource="{Binding Chaves}" SelectedItem="{Binding ChaveSelecionada}" Style="{StaticResource Grade}">
+                                    <DataGrid.RowStyle>
+                                        <Style TargetType="DataGridRow" BasedOn="{StaticResource MaterialDesignDataGridRow}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Revogada}" Value="True">
+                                                    <Setter Property="Foreground" Value="#9CA3AF"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGrid.RowStyle>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Para quem" Binding="{Binding Nome}" Width="170"/>
+                                        <DataGridTextColumn Header="CNPJ" Binding="{Binding Emissor}" Width="*" MinWidth="120"/>
+                                        <DataGridTextColumn Header="Chave" Binding="{Binding Prefixo}" Width="165"/>
+                                        <DataGridTextColumn Header="Pode" Binding="{Binding Permissao}" Width="130"/>
+                                        <DataGridTextColumn Header="Último uso" Binding="{Binding UltimoUso}" Width="135"/>
+                                        <DataGridTextColumn Header="Situação" Binding="{Binding Situacao}" Width="165"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </materialDesign:Card>
+
+                            <StackPanel Grid.Column="1">
+                                <materialDesign:Card UniformCornerRadius="8" Padding="16">
+                                    <StackPanel>
+                                        <TextBlock Text="Nova chave" Style="{StaticResource Titulo}"/>
+                                        <ComboBox ItemsSource="{Binding Emissores}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                  SelectedValue="{Binding ChaveEmissorId}" FontSize="13" Margin="0,0,0,12"
+                                                  materialDesign:HintAssist.Hint="CNPJ" materialDesign:HintAssist.IsFloating="True"
+                                                  Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                                        <TextBox Text="{Binding ChaveNome, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Style="{StaticResource Campo}"
+                                                 materialDesign:HintAssist.Hint="Para quem é (ex.: Porto Seguro, site)"/>
+                                        <CheckBox Content="Pode cancelar notas" IsChecked="{Binding ChavePermiteCancelar}" Margin="0,0,0,12"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="CRIAR CHAVE" Command="{Binding CriarChaveCommand}"
+                                                    Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White"
+                                                    Background="{StaticResource PrimaryBrush}" Margin="0,0,8,0"/>
+                                            <Button Content="REVOGAR SELECIONADA" Command="{Binding RevogarChaveCommand}"
+                                                    Style="{StaticResource MaterialDesignOutlinedButton}" Foreground="#EF4444" BorderBrush="#EF4444"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </materialDesign:Card>
+
+                                <Border Margin="0,12,0,0" Padding="16" CornerRadius="8" Background="#FFFBEB" BorderBrush="#F59E0B" BorderThickness="1">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ChaveCriada}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel>
+                                        <TextBlock Text="Copie a chave agora" FontWeight="SemiBold" Foreground="#92400E"/>
+                                        <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#92400E" Margin="0,4,0,8"
+                                                   Text="Ela não aparece de novo: o gestor guarda só uma impressão digital. Se perder, revogue e crie outra."/>
+                                        <TextBox Text="{Binding ChaveCriada, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
+                                                 TextWrapping="Wrap" Background="White" Padding="6"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <Button Content="COPIAR" Command="{Binding CopiarChaveCommand}" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,0"/>
+                                            <Button Content="JÁ COPIEI" Command="{Binding FecharChaveCriadaCommand}" Style="{StaticResource MaterialDesignFlatButton}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock FontSize="11" TextWrapping="Wrap" Margin="0,16,0,0" Foreground="{StaticResource TextSecondaryBrush}"
+                                           Text="Cada chave dá acesso a um único CNPJ pela API de NFS-e (servidor AnalistaPalmaseg.Api). O integrador manda a chave no cabeçalho Authorization: Bearer. Guia: docs/API_NFSE.md."/>
+                            </StackPanel>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- Webhooks -->
+                    <TabItem Header="Webhooks">
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="400"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <materialDesign:Card UniformCornerRadius="8" Margin="0,0,12,12" MaxHeight="200">
+                                <DataGrid ItemsSource="{Binding Webhooks}" SelectedItem="{Binding WebhookSelecionado}" Style="{StaticResource Grade}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Nome" Binding="{Binding Nome}" Width="130"/>
+                                        <DataGridTextColumn Header="URL" Binding="{Binding Url}" Width="*"/>
+                                        <DataGridTextColumn Header="CNPJ" Binding="{Binding Emissor}" Width="170"/>
+                                        <DataGridTextColumn Header="Eventos" Binding="{Binding Eventos}" Width="110"/>
+                                        <DataGridTextColumn Header="Situação" Binding="{Binding Situacao}" Width="90"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </materialDesign:Card>
+
+                            <DockPanel Grid.Row="1" Margin="0,0,12,0">
+                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <CheckBox Content="Só os que falharam" IsChecked="{Binding SoFalhas}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                        <Button Content="ATUALIZAR" Command="{Binding CarregarEntregasCommand}" Style="{StaticResource MaterialDesignFlatButton}"/>
+                                        <Button Content="REENVIAR" Command="{Binding ReenviarCommand}" Style="{StaticResource MaterialDesignOutlinedButton}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Avisos enviados" Style="{StaticResource Titulo}" Margin="0" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <materialDesign:Card UniformCornerRadius="8">
+                                    <DataGrid ItemsSource="{Binding Entregas}" SelectedItem="{Binding EntregaSelecionada}" Style="{StaticResource Grade}" FontSize="12">
+                                        <DataGrid.RowStyle>
+                                            <Style TargetType="DataGridRow" BasedOn="{StaticResource MaterialDesignDataGridRow}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Status}" Value="Falhou">
+                                                        <Setter Property="Foreground" Value="#B91C1C"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DataGrid.RowStyle>
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Quando" Binding="{Binding Quando, StringFormat=dd/MM HH:mm:ss}" Width="115"/>
+                                            <DataGridTextColumn Header="Webhook" Binding="{Binding Webhook}" Width="110"/>
+                                            <DataGridTextColumn Header="Evento" Binding="{Binding Evento}" Width="130"/>
+                                            <DataGridTextColumn Header="Nota" Binding="{Binding Nota}" Width="60"/>
+                                            <DataGridTextColumn Header="Situação" Binding="{Binding Situacao}" Width="185"/>
+                                            <DataGridTextColumn Header="Tent." Binding="{Binding Tentativas}" Width="65"/>
+                                            <DataGridTextColumn Header="HTTP" Binding="{Binding Http}" Width="65"/>
+                                            <DataGridTextColumn Header="Último erro" Binding="{Binding Erro}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </materialDesign:Card>
+                            </DockPanel>
+
+                            <ScrollViewer Grid.Column="1" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <materialDesign:Card UniformCornerRadius="8" Padding="16">
+                                        <StackPanel>
+                                            <TextBlock Text="Webhook" Style="{StaticResource Titulo}"/>
+                                            <TextBox Text="{Binding WebhookNome, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Style="{StaticResource Campo}"
+                                                     materialDesign:HintAssist.Hint="Nome (ex.: Sistema da Porto)"/>
+                                            <TextBox Text="{Binding WebhookUrl, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" Style="{StaticResource Campo}"
+                                                     materialDesign:HintAssist.Hint="URL que recebe os avisos (https)"/>
+                                            <ComboBox ItemsSource="{Binding EmissoresComTodos}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                                      SelectedValue="{Binding WebhookEmissorId}" FontSize="13" Margin="0,0,0,12"
+                                                      materialDesign:HintAssist.Hint="Notas de" materialDesign:HintAssist.IsFloating="True"
+                                                      Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                                            <TextBlock Text="Avisar quando a nota for" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4"/>
+                                            <WrapPanel Margin="0,0,0,8">
+                                                <CheckBox Content="autorizada" IsChecked="{Binding EventoAutorizada}" Margin="0,0,12,4"/>
+                                                <CheckBox Content="rejeitada" IsChecked="{Binding EventoRejeitada}" Margin="0,0,12,4"/>
+                                                <CheckBox Content="cancelada" IsChecked="{Binding EventoCancelada}" Margin="0,0,12,4"/>
+                                                <CheckBox Content="substituída" IsChecked="{Binding EventoSubstituida}" Margin="0,0,12,4"/>
+                                            </WrapPanel>
+                                            <CheckBox Content="Ativo" IsChecked="{Binding WebhookAtivo}" Margin="0,0,0,12"/>
+                                            <WrapPanel>
+                                                <Button Content="SALVAR" Command="{Binding SalvarWebhookCommand}" Style="{StaticResource MaterialDesignRaisedButton}"
+                                                        Foreground="White" Background="{StaticResource PrimaryBrush}" Margin="0,0,8,8"/>
+                                                <Button Content="NOVO" Command="{Binding NovoWebhookCommand}" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,8"/>
+                                                <Button Content="ENVIAR TESTE" Command="{Binding EnviarTesteCommand}" Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,0,8,8"/>
+                                                <Button Content="NOVO SEGREDO" Command="{Binding NovoSegredoCommand}" Style="{StaticResource MaterialDesignFlatButton}" Margin="0,0,8,8"/>
+                                                <Button Content="EXCLUIR" Command="{Binding ExcluirWebhookCommand}" Style="{StaticResource MaterialDesignFlatButton}" Foreground="#EF4444" Margin="0,0,8,8"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </materialDesign:Card>
+
+                                    <Border Margin="0,12,0,0" Padding="16" CornerRadius="8" Background="#FFFBEB" BorderBrush="#F59E0B" BorderThickness="1">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SegredoWebhook}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <StackPanel>
+                                            <TextBlock Text="Segredo da assinatura" FontWeight="SemiBold" Foreground="#92400E"/>
+                                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#92400E" Margin="0,4,0,8"
+                                                       Text="Passe ao integrador: com ele o sistema dele confere o cabeçalho X-Nfse-Assinatura de cada aviso."/>
+                                            <TextBox Text="{Binding SegredoWebhook, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
+                                                     TextWrapping="Wrap" Background="White" Padding="6"/>
+                                            <Button Content="COPIAR" Command="{Binding CopiarSegredoCommand}" HorizontalAlignment="Left"
+                                                    Style="{StaticResource MaterialDesignOutlinedButton}" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- Conferência -->
+                    <TabItem Header="Conferência">
+                        <DockPanel Margin="0,12,0,0">
+                            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <ComboBox ItemsSource="{Binding EmissoresComTodos}" DisplayMemberPath="Value" SelectedValuePath="Key"
+                                          SelectedValue="{Binding ConferenciaEmissorId}" Width="240" Margin="0,0,12,0" FontSize="13"
+                                          materialDesign:HintAssist.Hint="CNPJ" materialDesign:HintAssist.IsFloating="True"
+                                          Style="{StaticResource MaterialDesignOutlinedComboBox}"/>
+                                <DatePicker SelectedDate="{Binding ConferenciaDe}" Width="140" Margin="0,0,12,0" FontSize="13"
+                                            materialDesign:HintAssist.Hint="Recebidos de" materialDesign:HintAssist.IsFloating="True"
+                                            Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
+                                <DatePicker SelectedDate="{Binding ConferenciaAte}" Width="140" Margin="0,0,12,0" FontSize="13"
+                                            materialDesign:HintAssist.Hint="até" materialDesign:HintAssist.IsFloating="True"
+                                            Style="{StaticResource MaterialDesignOutlinedDatePicker}"/>
+                                <CheckBox Content="Só o que precisa de atenção" IsChecked="{Binding SoAtencao}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <Button Content="CONFERIR" Command="{Binding ConferirCommand}" Height="40"
+                                        Style="{StaticResource MaterialDesignRaisedButton}" Foreground="White" Background="{StaticResource PrimaryBrush}"/>
+                            </WrapPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <controls:ExportarExcelButton DockPanel.Dock="Right" GridName="ConferenciaGrid" Titulo="Conferência da API de NFS-e"/>
+                                <TextBlock Text="{Binding ResumoConferencia}" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </DockPanel>
+                            <materialDesign:Card UniformCornerRadius="8">
+                                <DataGrid x:Name="ConferenciaGrid" ItemsSource="{Binding Conferencia}" Style="{StaticResource Grade}" FontSize="12">
+                                    <DataGrid.RowStyle>
+                                        <Style TargetType="DataGridRow" BasedOn="{StaticResource MaterialDesignDataGridRow}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Atencao}" Value="True">
+                                                    <Setter Property="Background" Value="#FEF2F2"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGrid.RowStyle>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Recebido" Binding="{Binding RecebidoEm, StringFormat=dd/MM/yyyy HH:mm}" Width="135"/>
+                                        <DataGridTextColumn Header="Chave" Binding="{Binding Chave}" Width="150"/>
+                                        <DataGridTextColumn Header="Referência" Binding="{Binding Referencia}" Width="130"/>
+                                        <DataGridTextColumn Header="Tomador" Binding="{Binding TomadorNome}" Width="*"/>
+                                        <DataGridTextColumn Header="Valor" Binding="{Binding Valor, StringFormat=C, ConverterCulture=pt-BR}" Width="100"/>
+                                        <DataGridTextColumn Header="Pedido" Binding="{Binding SituacaoTexto}" Width="95"/>
+                                        <DataGridTextColumn Header="Nota" Binding="{Binding NotaTexto}" Width="160"/>
+                                        <DataGridTextColumn Header="Aviso" Binding="{Binding AvisoTexto}" Width="80"/>
+                                        <DataGridTextColumn Header="Motivo da recusa" Binding="{Binding Erro}" Width="220"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </materialDesign:Card>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+            </TabItem>
         </TabControl>
     </Grid>
 </UserControl>

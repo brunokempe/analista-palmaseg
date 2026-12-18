@@ -120,6 +120,7 @@ public partial class App : Application
                 services.AddTransient<ImportarExtratoViewModel>();
                 services.AddTransient<AcessosNfseViewModel>();
                 services.AddTransient<AuditoriaNfseViewModel>();
+                services.AddTransient<IntegracoesNfseViewModel>();
                 services.AddTransient<PainelNfseViewModel>();
                 services.AddTransient<NfseConfiguracaoViewModel>();
                 services.AddTransient<DistribuicaoProdutorViewModel>();

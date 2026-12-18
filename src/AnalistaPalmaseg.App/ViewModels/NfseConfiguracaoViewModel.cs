@@ -17,8 +17,10 @@ public partial class NfseConfiguracaoViewModel(
     CadastroNfseService cadastroService,
     AcessosNfseViewModel acessos,
     AuditoriaNfseViewModel auditoria,
+    IntegracoesNfseViewModel integracoes,
     SessaoService sessao) : ObservableObject
 {
+    public IntegracoesNfseViewModel Integracoes { get; } = integracoes;
     public AcessosNfseViewModel Acessos { get; } = acessos;
     public AuditoriaNfseViewModel Auditoria { get; } = auditoria;
 
@@ -80,6 +82,7 @@ public partial class NfseConfiguracaoViewModel(
             await CarregarTomadoresAsync();
             await Acessos.CarregarAsync();
             await Auditoria.CarregarAsync();
+            await Integracoes.CarregarAsync();
         }
         catch (Exception ex) { Erro(ex); }
         finally { IsLoading = false; }
