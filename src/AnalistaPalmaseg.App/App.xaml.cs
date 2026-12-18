@@ -68,6 +68,10 @@ public partial class App : Application
                 services.AddTransient<AcessoNfseService>();
                 services.AddTransient<AuditoriaNfseService>();
                 services.AddTransient<PacoteContadorService>();
+                services.AddSingleton(new WebhookEnviador());
+                services.AddTransient<WebhookNfseService>();
+                services.AddTransient<ChaveApiNfseService>();
+                services.AddTransient<ApiNfseService>();
                 services.AddHostedService<NfseFilaWorker>();
 
                 services.AddTransient<DatabaseInitializer>();

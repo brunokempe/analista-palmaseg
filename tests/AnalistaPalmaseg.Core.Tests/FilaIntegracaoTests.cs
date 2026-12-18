@@ -595,4 +595,144 @@ public sealed class FilaIntegracaoTests : IAsyncLifetime
         var trilha = await new AuditoriaNfseService(_factory).BuscarAsync(new FiltroAuditoria(Acao: AcaoAuditoriaNfse.PacoteContadorGerado));
         Assert.Equal("contador", Assert.Single(trilha).Usuario);
     }
+
+    // ── Fase 5: API e webhooks ────────────────────────────────────────
+
+    /// <summary>Receptor de webhook simulado: responde com os códigos da fila e guarda o que chegou.</summary>
+    private sealed class FakeReceptor : HttpMessageHandler
+    {
+        public Queue<HttpStatusCode> Respostas = new();
+        public List<(string Corpo, string? Assinatura, string? Evento)> Recebidos = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+        {
+            var corpo = await req.Content!.ReadAsStringAsync(ct);
+            Recebidos.Add((corpo,
+                req.Headers.TryGetValues(AssinaturaWebhook.Cabecalho, out var a) ? a.First() : null,
+                req.Headers.TryGetValues("X-Nfse-Evento", out var e) ? e.First() : null));
+            return new(Respostas.Count > 0 ? Respostas.Dequeue() : HttpStatusCode.OK) { Content = new StringContent("ok") };
+        }
+    }
+
+    private ApiNfseService Api()
+    {
+        var (notas, emissores, cadastro) = Servicos();
+        return new ApiNfseService(_factory, notas, cadastro, emissores);
+    }
+
+    private static EmitirNotaApi PedidoApi(string referencia, decimal valor = 120.50m) =>
+        new(referencia, new TomadorApi("529.982.247-25", "FULANO DE TESTE"), valor, "Comissão apólice 999");
+
+    [SkippableFact]
+    public async Task Api_emite_com_chave_idempotente_e_isolada_por_cnpj()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var pedido = await PrepararAsync();
+        var chaves = new ChaveApiNfseService(_factory);
+        var criada = await chaves.CriarAsync(pedido.EmissorId, "Sistema X", permiteCancelar: false, "admin");
+        Assert.StartsWith("nfse_", criada.Segredo);
+
+        Assert.Null(await chaves.AutenticarAsync("Bearer nfse_" + criada.Chave.Prefixo + "_errado"));
+        Assert.Null(await chaves.AutenticarAsync("qualquer"));
+        var chave = await chaves.AutenticarAsync("Bearer " + criada.Segredo);
+        Assert.NotNull(chave);
+
+        var api = Api();
+        var r1 = await api.EmitirAsync(chave, PedidoApi("PED-1"));
+        Assert.Equal(202, r1.Status);
+        var nota = Assert.IsType<NotaApi>(r1.Corpo);
+        Assert.Equal("na_fila", nota.Situacao);
+        Assert.Equal("PED-1", nota.Referencia);
+
+        // Mesmo pedido de novo: devolve a mesma nota, sem duplicar.
+        var r2 = await api.EmitirAsync(chave, PedidoApi("PED-1"));
+        Assert.Equal(200, r2.Status);
+        Assert.Equal(nota.Id, Assert.IsType<NotaApi>(r2.Corpo).Id);
+        // Mesma referência com outro valor: conflito.
+        Assert.Equal(409, (await api.EmitirAsync(chave, PedidoApi("PED-1", 99m))).Status);
+
+        // Dado inválido: recusa (422) e registra; corrigido, a mesma referência é aceita.
+        var ruim = await api.EmitirAsync(chave, PedidoApi("PED-2") with { Tomador = new TomadorApi("123", "X") });
+        Assert.Equal(422, ruim.Status);
+        Assert.Equal(202, (await api.EmitirAsync(chave, PedidoApi("PED-2"))).Status);
+
+        var (notas, _, _) = Servicos();
+        while (await notas.ProcessarProximaAsync()) { }
+        var consulta = Assert.IsType<NotaApi>((await api.ConsultarAsync(chave, nota.Id)).Corpo);
+        Assert.Equal("autorizada", consulta.Situacao);
+        Assert.NotNull(consulta.ChaveAcesso);
+
+        var pagina = Assert.IsType<PaginaApi<NotaApi>>((await api.ListarAsync(chave, "PED-2", null, null, 1, 50)).Corpo);
+        Assert.Equal("PED-2", Assert.Single(pagina.Itens).Referencia);
+
+        // Sem permissão de cancelar.
+        Assert.Equal(403, (await api.CancelarAsync(chave, nota.Id, new CancelarNotaApi("1", "Erro no valor da comissão"))).Status);
+
+        // Outra empresa não enxerga a nota.
+        var (_, emissores, _) = Servicos();
+        var outro = await emissores.SalvarAsync(new EmissorNfse { Cnpj = "11444777000161", RazaoSocial = "OUTRA", CodigoMunicipioIbge = "3548906", SerieDps = "1", ProximoNumeroDps = 1 });
+        var chaveOutra = await chaves.AutenticarAsync((await chaves.CriarAsync(outro.Id, "Outro", false, "admin")).Segredo);
+        Assert.Equal(404, (await api.ConsultarAsync(chaveOutra!, nota.Id)).Status);
+
+        var conferencia = await api.ConferirAsync(pedido.EmissorId, null, null);
+        Assert.Equal(2, conferencia.Count);
+        Assert.All(conferencia, l => Assert.Equal(StatusNota.Autorizada, l.StatusNota));
+
+        await chaves.RevogarAsync(criada.Chave.Id, "admin");
+        Assert.Null(await chaves.AutenticarAsync(criada.Segredo));
+    }
+
+    [SkippableFact]
+    public async Task Webhook_assinado_com_retentativa_e_cancelamento()
+    {
+        Skip.If(_baseConn is null, "Defina NFSE_TEST_PG para rodar.");
+        var pedido = await PrepararAsync();
+        var opts = new NfseOptions { ChaveMestra = ChaveFixa };
+        var receptor = new FakeReceptor();
+        receptor.Respostas.Enqueue(HttpStatusCode.InternalServerError);
+        var webhooks = new WebhookNfseService(_factory, new ProtetorSegredos(opts), new WebhookEnviador(receptor));
+
+        Assert.Throws<InvalidOperationException>(() => WebhookNfseService.ValidarUrl("http://exemplo.com.br/hook"));
+        var salvo = await webhooks.SalvarAsync(new WebhookNfse { Nome = "Sistema X", Url = "http://localhost/hook" }, "admin");
+        Assert.StartsWith("whsec_", salvo.SegredoNovo);
+
+        var chaves = new ChaveApiNfseService(_factory);
+        var chave = await chaves.AutenticarAsync((await chaves.CriarAsync(pedido.EmissorId, "Sistema X", true, "admin")).Segredo);
+        var api = Api();
+        var nota = Assert.IsType<NotaApi>((await api.EmitirAsync(chave!, PedidoApi("PED-9"))).Corpo);
+        var (notas, _, _) = Servicos();
+        while (await notas.ProcessarProximaAsync()) { }
+
+        // 1ª tentativa: o receptor responde 500 → reagenda.
+        Assert.True(await webhooks.ProcessarProximaAsync());
+        var e1 = Assert.Single(await webhooks.GetEntregasAsync(null, null));
+        Assert.Equal(StatusEntregaWebhook.Pendente, e1.Status);
+        Assert.Equal(500, e1.UltimoStatusHttp);
+        Assert.NotNull(e1.ProximaTentativaEm);
+        Assert.False(await webhooks.ProcessarProximaAsync()); // ainda não é hora
+
+        await using (var ctx = _factory.CreateDbContext())
+            await ctx.EntregasWebhookNfse.ExecuteUpdateAsync(s => s.SetProperty(e => e.ProximaTentativaEm, DateTime.Now.AddMinutes(-1)));
+        Assert.True(await webhooks.ProcessarProximaAsync());
+        Assert.Equal(StatusEntregaWebhook.Entregue, Assert.Single(await webhooks.GetEntregasAsync(null, null)).Status);
+
+        var (corpo, assinatura, evento) = receptor.Recebidos[^1];
+        Assert.Equal(WebhooksNfse.Autorizada, evento);
+        Assert.True(AssinaturaWebhook.Verificar(salvo.SegredoNovo!, corpo, assinatura, DateTimeOffset.Now));
+        Assert.False(AssinaturaWebhook.Verificar(salvo.SegredoNovo!, corpo.Replace("120.5", "999"), assinatura, DateTimeOffset.Now));
+        var recebido = System.Text.Json.JsonSerializer.Deserialize<EventoWebhookApi>(corpo, JsonApi.Opcoes)!;
+        Assert.Equal("PED-9", recebido.Nota!.Referencia);
+        Assert.Equal("autorizada", recebido.Nota.Situacao);
+        Assert.Equal(receptor.Recebidos[0].Corpo, corpo); // a retentativa manda o mesmo evento (mesmo id)
+
+        // Cancelar pela API gera o aviso "nota.cancelada".
+        var cancelada = await api.CancelarAsync(chave!, nota.Id, new CancelarNotaApi("1", "Erro no valor da comissão informada"));
+        Assert.Equal(200, cancelada.Status);
+        Assert.True(await webhooks.ProcessarProximaAsync());
+        Assert.Equal(WebhooksNfse.Cancelada, receptor.Recebidos[^1].Evento);
+
+        var linha = Assert.Single(await api.ConferirAsync(pedido.EmissorId, null, null));
+        Assert.Equal(StatusEntregaWebhook.Entregue, linha.Aviso);
+        Assert.Equal(2, linha.Avisos);
+    }
 }

@@ -20,7 +20,7 @@ public class NfseFilaSinal
 }
 
 /// <summary>
-/// Processa a fila de NFS-e em segundo plano. Pode rodar em várias estações ao mesmo tempo:
+/// Processa a fila de NFS-e (e a de webhooks) em segundo plano. Pode rodar em várias estações ao mesmo tempo:
 /// cada nota é reservada com FOR UPDATE SKIP LOCKED, então nenhuma é transmitida duas vezes.
 /// </summary>
 public class NfseFilaWorker(IServiceScopeFactory scopeFactory, NfseOptions options, NfseFilaSinal sinal) : BackgroundService
@@ -53,6 +53,11 @@ public class NfseFilaWorker(IServiceScopeFactory scopeFactory, NfseOptions optio
                 }
 
                 while (!stoppingToken.IsCancellationRequested && await notas.ProcessarProximaAsync(stoppingToken)) { }
+
+                // Avisos (webhooks) gerados pelas notas acima e pelas outras estações.
+                var webhooks = scope.ServiceProvider.GetService<WebhookNfseService>();
+                if (webhooks is not null)
+                    for (var i = 0; i < 50 && !stoppingToken.IsCancellationRequested && await webhooks.ProcessarProximaAsync(stoppingToken); i++) { }
                 UltimoErro = null;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

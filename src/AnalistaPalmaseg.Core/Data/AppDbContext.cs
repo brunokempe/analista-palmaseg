@@ -40,6 +40,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ItemExtrato>        ItensExtrato         { get; set; }
     public DbSet<AcessoNfse>         AcessosNfse          { get; set; }
     public DbSet<AuditoriaNfse>      AuditoriasNfse       { get; set; }
+    public DbSet<ChaveApiNfse>       ChavesApiNfse        { get; set; }
+    public DbSet<PedidoApiNfse>      PedidosApiNfse       { get; set; }
+    public DbSet<WebhookNfse>        WebhooksNfse         { get; set; }
+    public DbSet<EntregaWebhookNfse> EntregasWebhookNfse  { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -320,6 +324,48 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(x => x.Nota).WithMany().HasForeignKey(x => x.NotaId).OnDelete(DeleteBehavior.SetNull);
             e.Property(x => x.Usuario).HasMaxLength(100);
             e.Property(x => x.Descricao).HasMaxLength(1000);
+        });
+
+        modelBuilder.Entity<ChaveApiNfse>(e =>
+        {
+            e.HasIndex(x => x.Prefixo).IsUnique();
+            e.HasOne(x => x.Emissor).WithMany().HasForeignKey(x => x.EmissorId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Nome).HasMaxLength(100);
+            e.Property(x => x.Prefixo).HasMaxLength(20);
+            e.Ignore(x => x.Ativa);
+        });
+
+        modelBuilder.Entity<PedidoApiNfse>(e =>
+        {
+            // Idempotência: a mesma referência no mesmo CNPJ é o mesmo pedido.
+            e.HasIndex(x => new { x.EmissorId, x.Referencia }).IsUnique();
+            e.HasIndex(x => x.RecebidoEm);
+            e.HasOne(x => x.Chave).WithMany().HasForeignKey(x => x.ChaveId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Nota).WithMany().HasForeignKey(x => x.NotaId).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.Referencia).HasMaxLength(100);
+            e.Property(x => x.HashCorpo).HasMaxLength(64);
+            e.Property(x => x.Erro).HasMaxLength(2000);
+            e.Property(x => x.TomadorDocumento).HasMaxLength(14);
+            e.Property(x => x.TomadorNome).HasMaxLength(300);
+            e.Property(x => x.Valor).HasColumnType("numeric(18,2)");
+        });
+
+        modelBuilder.Entity<WebhookNfse>(e =>
+        {
+            e.HasOne(x => x.Emissor).WithMany().HasForeignKey(x => x.EmissorId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Nome).HasMaxLength(100);
+            e.Property(x => x.Url).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<EntregaWebhookNfse>(e =>
+        {
+            e.HasIndex(x => new { x.Status, x.ProximaTentativaEm });
+            e.HasIndex(x => x.NotaId);
+            e.HasIndex(x => x.WebhookId);
+            e.HasOne(x => x.Webhook).WithMany().HasForeignKey(x => x.WebhookId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Nota).WithMany().HasForeignKey(x => x.NotaId).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.Evento).HasMaxLength(50);
+            e.Property(x => x.UltimoErro).HasMaxLength(2000);
         });
     }
 }

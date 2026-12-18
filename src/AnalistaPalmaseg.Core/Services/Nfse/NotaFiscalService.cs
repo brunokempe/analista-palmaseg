@@ -273,6 +273,7 @@ public class NotaFiscalService(
             if (errosXsd.Count > 0)
             {
                 Rejeitar(nota, "XSD", string.Join(Environment.NewLine, errosXsd));
+                await WebhooksNfse.EnfileirarAsync(ctx, nota, ct);
                 await ctx.SaveChangesAsync(ct);
                 return;
             }
@@ -307,6 +308,7 @@ public class NotaFiscalService(
 
         nota.TransmitindoDesde = null;
         nota.AtualizadoEm = DateTime.Now;
+        await WebhooksNfse.EnfileirarAsync(ctx, nota, CancellationToken.None); // só avisa se virou rejeitada/erro
         await ctx.SaveChangesAsync(CancellationToken.None);
     }
 
@@ -341,7 +343,9 @@ public class NotaFiscalService(
                 RegistradoEm = DateTime.Now,
                 SolicitadoPor = nota.EmitidaPor,
             });
+            await WebhooksNfse.EnfileirarAsync(ctx, original, CancellationToken.None);
         }
+        await WebhooksNfse.EnfileirarAsync(ctx, nota, CancellationToken.None);
         await ctx.SaveChangesAsync(CancellationToken.None);
 
         // DANFSe é complementar: falha aqui não desfaz a autorização (dá para baixar depois).
@@ -445,6 +449,7 @@ public class NotaFiscalService(
                 ? $"NFS-e {nota.NumeroNfse} cancelada na Sefin."
                 : $"Cancelamento da NFS-e {nota.NumeroNfse} não registrado: {evento.CodigoErro} {evento.MensagemErro}".Trim(),
             nota: nota);
+        if (nota.Status == StatusNota.Cancelada) await WebhooksNfse.EnfileirarAsync(ctx, nota, CancellationToken.None);
         await ctx.SaveChangesAsync(CancellationToken.None);
         return evento;
     }

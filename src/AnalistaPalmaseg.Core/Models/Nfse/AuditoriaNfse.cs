@@ -22,6 +22,11 @@ public enum AcaoAuditoriaNfse
     ExtratoDescartado = 32,
 
     PacoteContadorGerado = 40,
+
+    ChaveApiCriada = 50,
+    ChaveApiRevogada = 51,
+    WebhookSalvo = 52,
+    WebhookExcluido = 53,
 }
 
 /// <summary>

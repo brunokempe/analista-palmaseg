@@ -273,6 +273,59 @@ namespace AnalistaPalmaseg.Core.Migrations
                     b.ToTable("CertificadosEmissor");
                 });
 
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.ChaveApiNfse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CriadaEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("CriadaPor")
+                        .HasColumnType("text");
+
+                    b.Property<int>("EmissorId")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("HashSegredo")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("PermiteCancelar")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Prefixo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("RevogadaEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("RevogadaPor")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("UltimoUsoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmissorId");
+
+                    b.HasIndex("Prefixo")
+                        .IsUnique();
+
+                    b.ToTable("ChavesApiNfse");
+                });
+
             modelBuilder.Entity("AnalistaPalmaseg.Core.Models.Cliente", b =>
                 {
                     b.Property<int>("Id")
@@ -482,6 +535,68 @@ namespace AnalistaPalmaseg.Core.Migrations
                         .IsUnique();
 
                     b.ToTable("EmissoresNfse");
+                });
+
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.EntregaWebhookNfse", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Corpo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CriadaEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime?>("EntregueEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime?>("EnviandoDesde")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Evento")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("NotaId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ProximaTentativaEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UltimoErro")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int?>("UltimoStatusHttp")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WebhookId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NotaId");
+
+                    b.HasIndex("WebhookId");
+
+                    b.HasIndex("Status", "ProximaTentativaEm");
+
+                    b.ToTable("EntregasWebhookNfse");
                 });
 
             modelBuilder.Entity("AnalistaPalmaseg.Core.Models.EventoNfse", b =>
@@ -1164,6 +1279,71 @@ namespace AnalistaPalmaseg.Core.Migrations
                         .IsUnique();
 
                     b.ToTable("PastasProdutor");
+                });
+
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.PedidoApiNfse", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("ChaveId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Corpo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("EmissorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Erro")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("HashCorpo")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("NotaId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("RecebidoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Referencia")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Situacao")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TomadorDocumento")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)");
+
+                    b.Property<string>("TomadorNome")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<decimal?>("Valor")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChaveId");
+
+                    b.HasIndex("NotaId");
+
+                    b.HasIndex("RecebidoEm");
+
+                    b.HasIndex("EmissorId", "Referencia")
+                        .IsUnique();
+
+                    b.ToTable("PedidosApiNfse");
                 });
 
             modelBuilder.Entity("AnalistaPalmaseg.Core.Models.RelatorioRenovacao", b =>
@@ -1915,6 +2095,50 @@ namespace AnalistaPalmaseg.Core.Migrations
                     b.ToTable("ValoresReferencia");
                 });
 
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.WebhookNfse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("CriadoPor")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("EmissorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Eventos")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<byte[]>("SegredoCifrado")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmissorId");
+
+                    b.ToTable("WebhooksNfse");
+                });
+
             modelBuilder.Entity("AnalistaPalmaseg.Core.Models.AcessoNfse", b =>
                 {
                     b.HasOne("AnalistaPalmaseg.Core.Models.EmissorNfse", "Emissor")
@@ -1979,6 +2203,35 @@ namespace AnalistaPalmaseg.Core.Migrations
                         .IsRequired();
 
                     b.Navigation("Emissor");
+                });
+
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.ChaveApiNfse", b =>
+                {
+                    b.HasOne("AnalistaPalmaseg.Core.Models.EmissorNfse", "Emissor")
+                        .WithMany()
+                        .HasForeignKey("EmissorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Emissor");
+                });
+
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.EntregaWebhookNfse", b =>
+                {
+                    b.HasOne("AnalistaPalmaseg.Core.Models.NotaFiscalServico", "Nota")
+                        .WithMany()
+                        .HasForeignKey("NotaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AnalistaPalmaseg.Core.Models.WebhookNfse", "Webhook")
+                        .WithMany()
+                        .HasForeignKey("WebhookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Nota");
+
+                    b.Navigation("Webhook");
                 });
 
             modelBuilder.Entity("AnalistaPalmaseg.Core.Models.EventoNfse", b =>
@@ -2108,6 +2361,24 @@ namespace AnalistaPalmaseg.Core.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.PedidoApiNfse", b =>
+                {
+                    b.HasOne("AnalistaPalmaseg.Core.Models.ChaveApiNfse", "Chave")
+                        .WithMany()
+                        .HasForeignKey("ChaveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AnalistaPalmaseg.Core.Models.NotaFiscalServico", "Nota")
+                        .WithMany()
+                        .HasForeignKey("NotaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Chave");
+
+                    b.Navigation("Nota");
+                });
+
             modelBuilder.Entity("AnalistaPalmaseg.Core.Models.Renovacao", b =>
                 {
                     b.HasOne("AnalistaPalmaseg.Core.Models.Importacao", "Importacao")
@@ -2135,6 +2406,16 @@ namespace AnalistaPalmaseg.Core.Migrations
                         .HasForeignKey("EmissorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Emissor");
+                });
+
+            modelBuilder.Entity("AnalistaPalmaseg.Core.Models.WebhookNfse", b =>
+                {
+                    b.HasOne("AnalistaPalmaseg.Core.Models.EmissorNfse", "Emissor")
+                        .WithMany()
+                        .HasForeignKey("EmissorId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Emissor");
                 });
